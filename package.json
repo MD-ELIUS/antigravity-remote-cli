@@ -5,8 +5,8 @@
   "type": "module",
   "main": "src/server.js",
   "bin": {
-    "ag-remote": "./bin/cli.js",
-    "antigravity-remote-cli": "./bin/cli.js"
+    "ag-remote": "bin/cli.js",
+    "antigravity-remote-cli": "bin/cli.js"
   },
   "files": [
     "bin/",
@@ -35,7 +35,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/MD-ELIUS/antigravity-remote-cli.git"
+    "url": "git+https://github.com/MD-ELIUS/antigravity-remote-cli.git"
   },
   "bugs": {
     "url": "https://github.com/MD-ELIUS/antigravity-remote-cli/issues"
