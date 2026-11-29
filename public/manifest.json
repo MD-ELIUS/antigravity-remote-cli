@@ -1,0 +1,17 @@
+{
+  "name": "Antigravity Remote",
+  "short_name": "AG Remote",
+  "description": "Remote control for Antigravity IDE from any mobile browser.",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#16a34a",
+  "background_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
