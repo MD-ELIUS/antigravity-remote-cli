@@ -46,6 +46,60 @@ function getLocalCloudflaredPath() {
   return path.join(CLOUDFLARED_BIN_DIR, `cloudflared${ext}`);
 }
 
+async function downloadBufferWithProgress(url) {
+  const maxAttempts = 3;
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': 'antigravity-remote-cli' },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const totalBytes = Number(res.headers.get('content-length') || 0);
+      if (!res.body || typeof res.body.getReader !== 'function') {
+        return Buffer.from(await res.arrayBuffer());
+      }
+      const reader = res.body.getReader();
+      const chunks = [];
+      let received = 0;
+      let lastPrintAt = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.byteLength;
+        const now = Date.now();
+        if (now - lastPrintAt >= 200) {
+          lastPrintAt = now;
+          const mbGot = (received / (1024 * 1024)).toFixed(1);
+          if (totalBytes > 0) {
+            const pct = Math.min(100, Math.round((received / totalBytes) * 100));
+            const mbTotal = (totalBytes / (1024 * 1024)).toFixed(1);
+            process.stdout.write(`\rDownloading cloudflared: ${pct}% (${mbGot} / ${mbTotal} MB)   `);
+          } else {
+            process.stdout.write(`\rDownloading cloudflared: ${mbGot} MB   `);
+          }
+        }
+      }
+      if (received > 0) {
+        const mbGot = (received / (1024 * 1024)).toFixed(1);
+        process.stdout.write(`\rDownloading cloudflared: 100% (${mbGot} MB)          \n`);
+      }
+      return Buffer.concat(chunks);
+    } catch (err) {
+      lastErr = err;
+      process.stdout.write('\n');
+      if (attempt < maxAttempts) {
+        console.log(`Download interrupted (${err.message}), retrying (${attempt}/${maxAttempts - 1})...`);
+        await new Promise((r) => setTimeout(r, 1000 * attempt));
+      }
+    }
+  }
+  throw new Error(`Failed to download cloudflared (${lastErr?.message || 'network error'})`);
+}
+
 async function downloadAndVerifyCloudflared(destPath) {
   const assetName = getCloudflaredAssetName();
   const relRes = await fetch('https://api.github.com/repos/cloudflare/cloudflared/releases/latest', {
@@ -71,13 +125,7 @@ async function downloadAndVerifyCloudflared(destPath) {
     throw new Error(`Official SHA-256 checksum for ${assetName} not found in release notes.`);
   }
 
-  const binRes = await fetch(asset.browser_download_url, {
-    headers: { 'User-Agent': 'antigravity-remote-cli' },
-  });
-  if (!binRes.ok) {
-    throw new Error(`Failed to download cloudflared (${binRes.status})`);
-  }
-  const buffer = Buffer.from(await binRes.arrayBuffer());
+  const buffer = await downloadBufferWithProgress(asset.browser_download_url);
   const actualSha256 = crypto.createHash('sha256').update(buffer).digest('hex').toLowerCase();
   if (actualSha256 !== expectedSha256) {
     throw new Error(`SHA-256 verification failed for ${assetName} (expected ${expectedSha256}, got ${actualSha256}).`);

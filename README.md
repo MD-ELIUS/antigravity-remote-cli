@@ -110,7 +110,6 @@ If another tool on your `PATH` uses `ag-remote`:
 | `--public-url <url>` | `PUBLIC_URL` | Public domain URL for Named Tunnel Pairing URL & QR code |
 | `--allow-sleep` | `false` | Allow the host PC to sleep while the server is running |
 | `--web-only` | `false` | Run only the Web UI & IDE server in the foreground without Daemon (`4000`) |
-| `--no-ssh` | `false` | Skip automatic Windows OpenSSH Server setup |
 | `--no-qr` | `false` | Disable terminal QR code output |
 
 ### Background Daemon Commands

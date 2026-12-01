@@ -246,7 +246,7 @@ export async function sendPrompt(cdpUrl, promptText, windowIndex = null) {
   });
 }
 
-function parseConversationText(rawText) {
+export function parseConversationText(rawText) {
   let text = (rawText || '').replace(/\r\n/g, '\n').trim();
   if (!text) return [];
 
@@ -288,7 +288,7 @@ function parseConversationText(rawText) {
   return [];
 }
 
-function parseConversationHtml(rawHtml) {
+export function parseConversationHtml(rawHtml) {
   let html = (rawHtml || '').trim();
   if (!html) return [];
 
@@ -418,7 +418,7 @@ function formatAgentWorkingMessage(rawText) {
   return { text: cleanText, html };
 }
 
-function normalizeChatMessages(rawMessages) {
+export function normalizeChatMessages(rawMessages) {
   const out = [];
   for (const msg of rawMessages || []) {
     if (!msg || !msg.text) continue;
