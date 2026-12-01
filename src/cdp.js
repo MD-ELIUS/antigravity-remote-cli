@@ -266,7 +266,7 @@ function parseConversationText(rawText) {
   text = text.trim();
   if (!text) return [];
 
-  const markerRegex = /(?:^|\n)\s*(You said|Agent said)\b[:\s]*/gi;
+  const markerRegex = /(?:^|\n)\s*(You said|Agent said|Agent working)\b[:\s]*/gi;
   const matches = Array.from(text.matchAll(markerRegex));
 
   if (matches.length > 0) {
@@ -276,7 +276,8 @@ function parseConversationText(rawText) {
       const role = m[1].toLowerCase().startsWith('you') ? 'user' : 'agent';
       const start = m.index + m[0].length;
       const end = i + 1 < matches.length ? matches[i + 1].index : text.length;
-      const body = text.slice(start, end).trim();
+      const rawBody = text.slice(start, end).trim();
+      const body = m[1].toLowerCase() === 'agent working' ? `Agent working\n${rawBody}`.trim() : rawBody;
       if (body) {
         parsed.push({ role, text: body, html: '' });
       }
@@ -307,7 +308,7 @@ function parseConversationHtml(rawHtml) {
   html = html.trim();
   if (!html) return [];
 
-  const markerRegex = /(?:^|\n|>|\s)(You said|Agent said)\b/gi;
+  const markerRegex = /(?:^|\n|>|\s)(You said|Agent said|Agent working)\b/gi;
   const matches = Array.from(html.matchAll(markerRegex));
   if (matches.length === 0) return [];
 
@@ -320,6 +321,9 @@ function parseConversationHtml(rawHtml) {
     const end = i + 1 < matches.length ? matches[i + 1].index : html.length;
     let bodyHtml = html.slice(markerPos, end).trim();
     bodyHtml = bodyHtml.replace(/^(?:<\/[^>]+>|<br\s*\/?>|\s|:)+/i, '').trim();
+    if (markerWord.toLowerCase() === 'agent working') {
+      bodyHtml = `<p><strong>Agent working</strong></p>${bodyHtml}`;
+    }
     const plainText = bodyHtml.replace(/<[^>]+>/g, '').trim();
     if (plainText) {
       parsed.push({ role, text: plainText, html: bodyHtml });
@@ -327,6 +331,126 @@ function parseConversationHtml(rawHtml) {
   }
 
   return parsed.slice(-15);
+}
+
+function escapeHtmlServer(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function formatAgentWorkingMessage(rawText) {
+  const normalized = String(rawText || '').replace(/\r\n/g, '\n').trim();
+  if (!/\bAgent working\b/i.test(normalized)) return null;
+
+  // Separate concatenated step statuses (e.g. "...index.htmlDoneApply..." -> "...index.html\nDone\nApply...")
+  let body = normalized.replace(/^Agent working\s*/i, '').trim();
+  body = body.replace(/(Done|In progress|Not started|Pending|Failed|Skipped)(?=[A-Z0-9])/g, '$1\n');
+  body = body.replace(/([^\n\s])(Done|In progress|Not started|Pending|Failed|Skipped)\b/g, '$1 — $2');
+
+  const lines = body
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const steps = [];
+  let pendingTitle = '';
+  const statusOnlyRe = /^(Done|In progress|Not started|Pending|Failed|Skipped)$/i;
+  const trailingStatusRe = /^(.*?)\s*(?:—|-)?\s*(Done|In progress|Not started|Pending|Failed|Skipped)$/i;
+
+  for (const line of lines) {
+    if (statusOnlyRe.test(line)) {
+      if (pendingTitle) {
+        steps.push({ title: pendingTitle.replace(/^\d+\.\s*/, ''), status: line });
+        pendingTitle = '';
+      }
+      continue;
+    }
+    const m = line.match(trailingStatusRe);
+    if (m && m[1].trim()) {
+      if (pendingTitle) {
+        steps.push({ title: pendingTitle.replace(/^\d+\.\s*/, ''), status: '' });
+        pendingTitle = '';
+      }
+      steps.push({ title: m[1].trim().replace(/^\d+\.\s*/, ''), status: m[2].trim() });
+    } else {
+      if (pendingTitle) {
+        steps.push({ title: pendingTitle.replace(/^\d+\.\s*/, ''), status: '' });
+      }
+      pendingTitle = line;
+    }
+  }
+  if (pendingTitle) {
+    steps.push({ title: pendingTitle.replace(/^\d+\.\s*/, ''), status: '' });
+  }
+
+  if (!steps.length) return null;
+
+  const iconFor = (st) => {
+    const s = st.toLowerCase();
+    if (s === 'done') return '✓';
+    if (s === 'in progress') return '⋯';
+    if (s === 'failed') return '✕';
+    return '○';
+  };
+  const clsFor = (st) => {
+    const s = st.toLowerCase();
+    if (s === 'done') return 'done';
+    if (s === 'in progress') return 'progress';
+    if (s === 'failed') return 'failed';
+    return 'pending';
+  };
+
+  const cleanText = [
+    'Agent working',
+    ...steps.map((s) => `${iconFor(s.status)} ${s.title}${s.status ? ` (${s.status})` : ''}`),
+  ].join('\n');
+
+  const stepsHtml = steps
+    .map(
+      (s) =>
+        `<div class="ag-step-row ${clsFor(s.status)}"><span class="ag-step-icon">${iconFor(s.status)}</span><span class="ag-step-title">${escapeHtmlServer(s.title)}</span>${s.status ? `<span class="ag-step-badge">${escapeHtmlServer(s.status)}</span>` : ''}</div>`
+    )
+    .join('');
+
+  const html = `<div class="ag-working-card"><div class="ag-working-head">Agent working</div><div class="ag-working-list">${stepsHtml}</div></div>`;
+  return { text: cleanText, html };
+}
+
+function normalizeChatMessages(rawMessages) {
+  const out = [];
+  for (const msg of rawMessages || []) {
+    if (!msg || !msg.text) continue;
+    if (msg.role === 'user') {
+      const idx = msg.text.search(/\bAgent working\b/i);
+      if (idx !== -1) {
+        const userPart = msg.text.slice(0, idx).trim();
+        const agentPart = msg.text.slice(idx).trim();
+        if (userPart) {
+          out.push({ role: 'user', text: userPart, html: '' });
+        }
+        if (agentPart) {
+          const formatted = formatAgentWorkingMessage(agentPart);
+          out.push({
+            role: 'agent',
+            text: formatted ? formatted.text : agentPart,
+            html: formatted ? formatted.html : '',
+          });
+        }
+        continue;
+      }
+    }
+    if (msg.role !== 'user' && /\bAgent working\b/i.test(msg.text)) {
+      const formatted = formatAgentWorkingMessage(msg.text);
+      if (formatted) {
+        out.push({ role: 'agent', text: formatted.text, html: formatted.html });
+        continue;
+      }
+    }
+    out.push(msg);
+  }
+  return out.slice(-15);
 }
 
 /**
@@ -339,11 +463,12 @@ export async function getChatMessages(cdpUrl, windowIndex = null) {
   chatPollInFlight = true;
 
   try {
-    const messages = await withBrowser(cdpUrl, async (browser) => {
+    const { messages, pendingActions } = await withBrowser(cdpUrl, async (browser) => {
       const page = await selectIdePage(browser, windowIndex);
       let bestText = '';
       let bestHtml = '';
       let bestDomItems = [];
+      const pendingActions = { accept: false, reject: false, run: false, stop: false };
 
       for (const frame of page.frames()) {
         try {
@@ -519,6 +644,32 @@ export async function getChatMessages(cdpUrl, windowIndex = null) {
             };
           });
 
+          const frameActions = await frame.evaluate(() => {
+            const out = { accept: false, reject: false, run: false, stop: false };
+            const btns = Array.from(document.querySelectorAll('button, [role="button"], a.action-label, .monaco-button'));
+            for (const b of btns) {
+              if (b.closest('.menubar, .part.titlebar, .part.statusbar, .part.activitybar, .explorer-folders-view, .terminal-outer-container, .monaco-editor, .settings-editor')) continue;
+              const rect = b.getBoundingClientRect();
+              if (rect.width === 0 || rect.height === 0) continue;
+              if (b.disabled || b.getAttribute('aria-disabled') === 'true') continue;
+              const candidates = [
+                (b.innerText || '').trim(),
+                (b.getAttribute('aria-label') || '').trim(),
+                (b.getAttribute('title') || '').trim(),
+              ].filter((s) => s && s.length <= 50);
+              if (candidates.length === 0) continue;
+              if (candidates.some((c) => /^(accept all|accept|apply all|apply|keep|allow)$/i.test(c) || /\b(accept|apply)\b/i.test(c))) out.accept = true;
+              else if (candidates.some((c) => /^(reject all|reject|discard|decline|deny)$/i.test(c) || /\b(reject|discard|decline)\b/i.test(c))) out.reject = true;
+              else if (candidates.some((c) => /^(run command|run|execute)$/i.test(c) || /\brun command\b/i.test(c))) out.run = true;
+              else if (candidates.some((c) => /^(stop|cancel|abort|interrupt)(\s*\([^)]*\))?$/i.test(c) || /\b(stop generating|stop response|stop execution|stop agent|cancel generation|cancel request|cancel execution)\b/i.test(c))) out.stop = true;
+            }
+            return out;
+          }).catch(() => ({}));
+          if (frameActions.accept) pendingActions.accept = true;
+          if (frameActions.reject) pendingActions.reject = true;
+          if (frameActions.run) pendingActions.run = true;
+          if (frameActions.stop) pendingActions.stop = true;
+
           if (result.conversationText) {
             if (!bestText || result.conversationText.length < bestText.length) {
               bestText = result.conversationText;
@@ -539,27 +690,27 @@ export async function getChatMessages(cdpUrl, windowIndex = null) {
         /<(p|ul|ol|pre|code|h[1-4]|strong|table)\b/i.test(m.html)
       );
       if (hasFormattedDom) {
-        return bestDomItems.slice(-15);
+        return { messages: normalizeChatMessages(bestDomItems), pendingActions };
       }
 
       if (bestHtml) {
         const parsedHtml = parseConversationHtml(bestHtml);
         if (parsedHtml.length > 0) {
-          return parsedHtml.slice(-15);
+          return { messages: normalizeChatMessages(parsedHtml), pendingActions };
         }
       }
 
       if (bestText) {
         const parsed = parseConversationText(bestText);
         if (parsed.length > 0) {
-          return parsed.slice(-15);
+          return { messages: normalizeChatMessages(parsed), pendingActions };
         }
       }
 
-      return bestDomItems.slice(-15);
+      return { messages: normalizeChatMessages(bestDomItems), pendingActions };
     });
 
-    return { ok: true, messages };
+    return { ok: true, messages, pendingActions };
   } finally {
     chatPollInFlight = false;
   }
@@ -806,6 +957,29 @@ async function findModelPickerButton(page) {
   return null;
 }
 
+function parseModelMeta(raw, isDisabled) {
+  const lines = String(raw || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const name = lines[0] || '';
+  const rest = lines.slice(1).join(' · ');
+  const combined = `${name} ${rest}`;
+
+  const match5h = combined.match(/(\d{1,3}%\s*(?:left|used)?\s*(?:\(?\s*5\s*h(?:r|our)?\s*\)?)?|(?:5\s*h(?:r|our)?)\s*[:\-]?\s*\d{1,3}%)/i);
+  const matchWeekly = combined.match(/((?:week(?:ly)?)\s*[:\-]?\s*\d{1,3}%|\d{1,3}%\s*(?:left|used)?\s*\(?\s*week(?:ly)?\s*\)?)/i);
+  const isPaid = /\b(pro\s*only|paid|upgrade|plus|ultra)\b/i.test(combined) || Boolean(isDisabled);
+
+  return {
+    name,
+    disabled: Boolean(isDisabled),
+    isPaid,
+    usage5h: match5h ? match5h[0].trim() : null,
+    usageWeekly: matchWeekly ? matchWeekly[0].trim() : null,
+    usageText: rest || null,
+  };
+}
+
 async function collectModelOptions(pickerFrame) {
   const seen = new Set();
   const options = [];
@@ -830,16 +1004,23 @@ async function collectModelOptions(pickerFrame) {
   for (const loc of locs) {
     try {
       if (!(await loc.isVisible())) continue;
-      const raw = await loc.evaluate((el) => {
+      const info = await loc.evaluate((el) => {
         if (el.closest('.part.titlebar, .part.menubar, .part.activitybar, .part.statusbar, .settings-editor')) {
-          return '';
+          return { raw: '', disabled: false };
         }
-        return (el.innerText || el.textContent || '').trim();
+        const disabled =
+          el.hasAttribute('disabled') ||
+          el.getAttribute('aria-disabled') === 'true' ||
+          /\bdisabled\b/i.test(el.className || '');
+        return {
+          raw: (el.innerText || el.textContent || '').trim(),
+          disabled,
+        };
       });
-      const firstLine = raw.split(/\r?\n/)[0].trim();
-      if (!isValidModelLabel(firstLine) || seen.has(firstLine)) continue;
-      seen.add(firstLine);
-      options.push({ text: firstLine, locator: loc });
+      const meta = parseModelMeta(info.raw, info.disabled);
+      if (!isValidModelLabel(meta.name) || seen.has(meta.name)) continue;
+      seen.add(meta.name);
+      options.push({ text: meta.name, meta, locator: loc });
     } catch {
       // skip
     }
@@ -848,21 +1029,47 @@ async function collectModelOptions(pickerFrame) {
   return options;
 }
 
+async function collectUsageSummary(pickerFrame) {
+  try {
+    return await pickerFrame.evaluate(() => {
+      const containers = Array.from(
+        document.querySelectorAll('[role="listbox"], [role="menu"], [class*="popover" i], [class*="dropdown" i]')
+      );
+      for (const el of containers) {
+        const text = (el.innerText || '').trim();
+        if (!text) continue;
+        const lines = text
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => /\b(5\s*h|5\s*hr|weekly|quota|limit|reset)\b/i.test(l) && /\d+%|\d+[hm]/i.test(l));
+        if (lines.length > 0) {
+          return lines.slice(0, 2).join(' · ');
+        }
+      }
+      return null;
+    });
+  } catch {
+    return null;
+  }
+}
+
 export async function getModels(cdpUrl, windowSelector = null) {
   return withBrowser(cdpUrl, async (browser) => {
     const page = await selectIdePage(browser, windowSelector);
     const picker = await findModelPickerButton(page);
     if (!picker) {
-      return { ok: true, currentModel: null, models: [] };
+      return { ok: true, currentModel: null, models: [], modelDetails: [], usageSummary: null };
     }
 
     const currentModel = isValidModelLabel(picker.label) ? picker.label : null;
     let options = [];
+    let usageSummary = null;
 
     try {
       await picker.button.click({ timeout: DEFAULT_TIMEOUT_MS });
       await page.waitForTimeout(350);
       options = await collectModelOptions(picker.frame);
+      usageSummary = await collectUsageSummary(picker.frame);
 
       if (options.length === 0) {
         await page.keyboard.press('Escape').catch(() => {});
@@ -870,21 +1077,31 @@ export async function getModels(cdpUrl, windowSelector = null) {
         await picker.button.click({ timeout: DEFAULT_TIMEOUT_MS });
         await page.waitForTimeout(350);
         options = await collectModelOptions(picker.frame);
+        usageSummary = await collectUsageSummary(picker.frame);
       }
     } finally {
       await page.keyboard.press('Escape').catch(() => {});
     }
 
     const models = options.map((o) => o.text);
+    const modelDetails = options.map((o) => o.meta);
     if (currentModel && !models.includes(currentModel)) {
       models.unshift(currentModel);
+      modelDetails.unshift({
+        name: currentModel,
+        disabled: false,
+        isPaid: false,
+        usage5h: null,
+        usageWeekly: null,
+        usageText: null,
+      });
     }
 
     if (models.length === 0) {
-      return { ok: true, currentModel: null, models: [] };
+      return { ok: true, currentModel: null, models: [], modelDetails: [], usageSummary: null };
     }
 
-    return { ok: true, currentModel, models };
+    return { ok: true, currentModel, models, modelDetails, usageSummary };
   });
 }
 

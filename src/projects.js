@@ -119,11 +119,12 @@ function launchIdeOnPath(targetDir, { idePath, cdpUrl }) {
   const port = extractCdpPort(cdpUrl);
   const child = spawn(executable, ['-r', `--remote-debugging-port=${port}`, targetDir], {
     detached: true,
+    windowsHide: true,
     stdio: 'ignore',
   });
   child.unref();
 
-  return { executable, cdpPort: port };
+  return { executable, cdpPort: Number(port) || 9222 };
 }
 
 /**
@@ -216,6 +217,89 @@ export async function browseDirectory(dirPath, defaultDir) {
 }
 
 /**
+ * List drives (when path is empty on Windows) or subdirectories & files inside `targetPath`,
+ * indicating whether each directory is a Git repository (`.git` exists).
+ */
+export async function listFileSystem(targetPath = '') {
+  const raw = typeof targetPath === 'string' ? targetPath.trim() : '';
+  const drives = await getWindowsDrives();
+
+  if (process.platform === 'win32' && !raw) {
+    return {
+      ok: true,
+      currentDir: '',
+      parentDir: null,
+      homeDir: os.homedir(),
+      drives,
+      entries: drives.map((d) => ({
+        name: d,
+        path: d,
+        type: 'drive',
+        isGitRepo: false,
+      })),
+    };
+  }
+
+  const targetDir = path.resolve(raw || os.homedir());
+  const stat = await fs.stat(targetDir).catch(() => null);
+  if (!stat || !stat.isDirectory()) {
+    const err = new Error(`Directory does not exist: ${targetDir}`);
+    err.statusCode = 404;
+    throw err;
+  }
+
+  let dirEntries;
+  try {
+    dirEntries = await fs.readdir(targetDir, { withFileTypes: true });
+  } catch (err) {
+    const error = new Error(`Cannot read directory: ${err.message}`);
+    error.statusCode = 403;
+    throw error;
+  }
+
+  const dirs = [];
+  const files = [];
+
+  await Promise.all(
+    dirEntries.map(async (entry) => {
+      const fullPath = path.join(targetDir, entry.name);
+      if (entry.isDirectory()) {
+        try {
+          await fs.access(fullPath, fsSync.constants.R_OK);
+          const isGitRepo = fsSync.existsSync(path.join(fullPath, '.git'));
+          dirs.push({ name: entry.name, path: fullPath, type: 'dir', isGitRepo });
+        } catch {
+          // Ignore inaccessible directories
+        }
+      } else if (entry.isFile()) {
+        const fStat = await fs.stat(fullPath).catch(() => null);
+        files.push({
+          name: entry.name,
+          path: fullPath,
+          type: 'file',
+          size: fStat ? fStat.size : 0,
+        });
+      }
+    })
+  );
+
+  dirs.sort((a, b) => a.name.localeCompare(b.name));
+  files.sort((a, b) => a.name.localeCompare(b.name));
+
+  const parsedParent = path.dirname(targetDir);
+  const parentDir = parsedParent !== targetDir ? parsedParent : process.platform === 'win32' ? '' : null;
+
+  return {
+    ok: true,
+    currentDir: targetDir,
+    parentDir,
+    homeDir: os.homedir(),
+    drives,
+    entries: [...dirs, ...files],
+  };
+}
+
+/**
  * Launch Antigravity IDE on any validated directory path on the host machine.
  */
 export async function openFolder(folderPath, { idePath, cdpUrl }) {
@@ -267,12 +351,14 @@ export async function runTerminalCommand(projectsDir, command, cwdPath = '.', pr
       cwd,
       timeout: TERMINAL_TIMEOUT_MS,
       maxBuffer: 1024 * 1024,
+      ...(process.platform === 'win32' ? { shell: 'powershell.exe' } : {}),
     });
     return {
       ok: true,
       exitCode: 0,
       stdout: stdout || '',
       stderr: stderr || '',
+      cwd,
     };
   } catch (error) {
     return {
@@ -281,6 +367,7 @@ export async function runTerminalCommand(projectsDir, command, cwdPath = '.', pr
       stdout: error.stdout || '',
       stderr: error.stderr || error.message || 'Command failed',
       timedOut: Boolean(error.killed),
+      cwd,
     };
   }
 }

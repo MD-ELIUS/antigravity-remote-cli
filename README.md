@@ -14,7 +14,14 @@ Remotely control **Antigravity IDE** from any mobile browser or custom native mo
 
 ## Quick Start
 
-Run from any project folder:
+Install globally to use the short `ag-remote` command anywhere:
+
+```bash
+npm install -g antigravity-remote-cli
+ag-remote
+```
+
+Or run directly without installing globally:
 
 ```bash
 npx antigravity-remote-cli
@@ -28,16 +35,47 @@ npx antigravity-remote-cli
 
 ---
 
+## CLI Command Aliases & Troubleshooting
+
+Installing `antigravity-remote-cli` globally (`npm install -g antigravity-remote-cli`) registers two binary commands in `package.json`:
+
+- `ag-remote` — Primary short command for daily use
+- `antigravity-remote-cli` — Full-name fallback command pointing to `bin/cli.js`
+
+### Resolving Command Conflicts
+
+If another global npm package or tool on your `PATH` already uses or overwrites `ag-remote`, you can bypass the conflict in three ways:
+
+1. **Use the full-name fallback command:**
+   ```bash
+   antigravity-remote-cli --tunnel
+   ```
+2. **Check which binary is resolving first on your `PATH`:**
+   - **Windows (PowerShell):**
+     ```powershell
+     Get-Command ag-remote
+     ```
+   - **macOS / Linux:**
+     ```bash
+     which -a ag-remote
+     ```
+3. **Run directly via `npx` without relying on global shims:**
+   ```bash
+   npx antigravity-remote-cli --tunnel
+   ```
+
+---
+
 ## Connection Modes
 
 Choose the mode that fits your workflow:
 
 | Mode | Command | Best For | URL Stability |
 | --- | --- | --- | --- |
-| **1. Quick Tunnel** | `npx antigravity-remote-cli --tunnel` | Zero-setup remote access from anywhere | Temporary `trycloudflare.com` (auto-restarts on drop) |
-| **2. Tailscale Funnel** | `npx antigravity-remote-cli --funnel` | Permanent free HTTPS URL, unlimited bandwidth, no phone app required | Permanent `https://<host>.ts.net` (auto-restarts on drop) |
-| **3. Permanent Named Tunnel** | `npx antigravity-remote-cli --tunnel-token <token> --public-url https://ide.yourdomain.com` | All-day unattended office use with a custom domain | Permanent HTTPS domain (auto-reconnects) |
-| **4. Local LAN & Tailscale** | `npx antigravity-remote-cli --local` | Fastest local Wi-Fi or private Tailscale mesh VPN | Static `100.x.x.x` Tailscale IP (auto-detected) |
+| **1. Quick Tunnel** | `ag-remote --tunnel` | Zero-setup remote access from anywhere | Temporary `trycloudflare.com` (auto-restarts on drop) |
+| **2. Tailscale Funnel** | `ag-remote --funnel` | Permanent free HTTPS URL, unlimited bandwidth, no phone app required | Permanent `https://<host>.ts.net` (auto-restarts on drop) |
+| **3. Permanent Named Tunnel** | `ag-remote --tunnel-token <token> --public-url https://ide.yourdomain.com` | All-day unattended office use with a custom domain | Permanent HTTPS domain (auto-reconnects) |
+| **4. Local LAN & Tailscale** | `ag-remote --local` | Fastest local Wi-Fi or private Tailscale mesh VPN | Static `100.x.x.x` Tailscale IP (auto-detected) |
 
 - **Cloudflare Named Tunnel Setup:** Create a tunnel in Cloudflare Zero Trust, point it to `http://localhost:4000`, and pass `--tunnel-token <token> --public-url https://your-domain.com` (or set `CF_TUNNEL_TOKEN` & `PUBLIC_URL`).
 - **Tailscale Setup:** Install Tailscale on your PC and phone; `ag-remote` automatically detects your `100.64.x.x`–`100.127.x.x` Tailscale IP and prints its QR code.
@@ -62,7 +100,18 @@ Choose the mode that fits your workflow:
 | `--local` | `false` | Skip interactive menu and start in Local LAN / Tailscale IP mode |
 | `--public-url <url>` | `PUBLIC_URL` | Public domain URL for Named Tunnel Pairing URL & QR code |
 | `--allow-sleep` | `false` | Allow the host PC to sleep while the server is running |
+| `--no-ssh` | `false` | Skip automatic Windows OpenSSH Server setup |
 | `--no-qr` | `false` | Disable terminal QR code output |
+
+### Background Daemon Commands
+
+```bash
+ag-remote start --tunnel   # Start in background
+ag-remote status           # Check daemon status
+ag-remote logs             # View daemon output & tunnel URL
+ag-remote restart          # Restart with saved flags
+ag-remote stop             # Stop daemon
+```
 
 ---
 
@@ -116,6 +165,22 @@ All `/api/*` endpoints require the `x-api-key` HTTP header and return JSON (`{ o
 - **QR Pairing URL:** The built-in web UI reads `?server=` and `?key=` on load, saves them to `localStorage`, and immediately strips them from the browser URL via `window.history.replaceState`.
 - **Sandboxed File & Terminal Access:** All file reads/writes and terminal working directories are strictly validated against `--projects-dir` to prevent path traversal.
 - **Tunnel Caution:** `--tunnel` creates a temporary public `trycloudflare.com` URL. Stop the CLI (`Ctrl+C`) when you are finished.
+
+---
+
+## Native Android Companion App
+
+Prefer a dedicated native mobile app instead of a mobile browser? Pair **`antigravity-remote-cli`** with our official **100% native Android app** ([`antigravity-remote-android`](https://github.com/MD-ELIUS/antigravity-remote-android)), built with **Kotlin, Jetpack Compose, and Material 3** (zero `WebView`):
+
+- **Download Latest APK:** [Download antigravity-remote-android.apk](https://github.com/MD-ELIUS/antigravity-remote-android/releases/latest/download/antigravity-remote-android.apk)
+- **Android GitHub Repository:** https://github.com/MD-ELIUS/antigravity-remote-android
+
+### Android App Highlights
+- **Instant Encrypted QR Pairing:** Scan `[QR 1]` from your terminal using CameraX + ML Kit; stores credentials in `EncryptedSharedPreferences` and syncs tunnel URL changes automatically over Nostr E2EE.
+- **Desktop-Style IDE Chat:** Full-width composer with file attachments, **Model / Thinking Level / API Quota (`5h` & `Weekly`)** selector, voice input, queued follow-up prompts, real-time **`Accept` / `Reject` / `Stop`** state sync, and persistent background task completion notifications.
+- **Live Screen Mirror:** Pinch-to-zoom (`1x`–`5x`), landscape rotation, tap-to-click, and remote scrolling of your desktop Antigravity IDE.
+- **Git Diff & Workspace Switcher:** Browse PC drives/folders, switch projects with unaccepted-change protection, inspect syntax-highlighted Git diffs, and run quick Git commands.
+- **System & Direct Daemon Terminal:** Monitor CPU/RAM, start/stop/restart the Main Server (`4001`) via Daemon (`4000`), and stream live SSE terminal output with clickable links.
 
 ## License
 

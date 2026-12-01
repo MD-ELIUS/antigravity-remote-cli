@@ -1,15 +1,17 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="AG Remote" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <title>Antigravity Remote</title>
   <style>
     :root,
@@ -131,12 +133,10 @@
       min-width: 0;
     }
 
-    .brand-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 8px var(--accent);
+    .brand-logo {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
       flex-shrink: 0;
     }
 
@@ -184,7 +184,10 @@
       white-space: nowrap;
       transition: transform 0.08s ease;
     }
-    .pill:active { transform: scale(0.97); }
+
+    .pill:active {
+      transform: scale(0.97);
+    }
 
     .dot {
       width: 7px;
@@ -199,13 +202,17 @@
       border-color: var(--accent-border);
       color: var(--accent);
     }
-    .pill.connected .dot { animation: pulseDot 2s infinite; }
+
+    .pill.connected .dot {
+      animation: pulseDot 2s infinite;
+    }
 
     .pill.warn {
       background: var(--warn-soft);
       border-color: rgba(245, 158, 11, 0.35);
       color: var(--warn);
     }
+
     .pill.error {
       background: var(--danger-soft);
       border-color: rgba(239, 68, 68, 0.35);
@@ -213,8 +220,17 @@
     }
 
     @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.5; transform: scale(0.85); }
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.5;
+        transform: scale(0.85);
+      }
     }
 
     .project-row {
@@ -285,21 +301,34 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
-    button:active:not(:disabled) { transform: scale(0.97); }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
 
     .btn-primary {
       background: var(--accent);
       color: var(--accent-fg);
     }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
 
     .btn-ghost {
       background: var(--surface);
       color: var(--text);
       border-color: var(--border);
     }
-    .btn-ghost:hover:not(:disabled) { background: var(--surface-hover); }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface-hover);
+    }
 
     .btn-danger {
       background: var(--danger-soft);
@@ -391,6 +420,7 @@
       cursor: pointer;
       user-select: none;
     }
+
     .toggle-wrap input {
       width: 15px;
       height: 15px;
@@ -410,7 +440,7 @@
     }
 
     .chat-msg {
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 10px 13px;
       font-size: 0.88rem;
       line-height: 1.55;
@@ -424,11 +454,478 @@
       align-self: flex-end;
       background: var(--accent-soft);
       border-color: var(--accent-border);
+      border-bottom-right-radius: 4px;
     }
 
     .chat-msg.agent {
       align-self: flex-start;
       background: var(--surface);
+      border-bottom-left-radius: 4px;
+    }
+
+    .chat-msg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .chat-copy-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      min-height: auto;
+      cursor: pointer;
+    }
+
+    .composer-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .model-pill-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .model-pill-select {
+      border-radius: 999px;
+      padding: 5px 26px 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      min-height: 32px;
+      max-width: 210px;
+    }
+
+    .send-circle-btn {
+      width: 38px;
+      height: 38px;
+      min-height: 38px;
+      padding: 0;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .folder-bar-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-align: left;
+      justify-content: flex-start;
+      min-height: 40px;
+    }
+
+    .folder-bar-btn:hover {
+      border-color: var(--accent-border);
+    }
+
+    .slim-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 30px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .slim-pill-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .chip[data-action].has-pending {
+      background: #10b981;
+      border-color: #34d399;
+      color: #042f1e;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35), 0 0 14px rgba(16, 185, 129, 0.45);
+      font-weight: 700;
+    }
+
+    .chip[data-action="reject"].has-pending,
+    .chip[data-action="stop"].has-pending {
+      background: #ef4444;
+      border-color: #f87171;
+      color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35), 0 0 14px rgba(239, 68, 68, 0.45);
+      font-weight: 700;
+    }
+
+    .attach-preview-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding: 6px 2px 2px;
+    }
+
+    .attach-thumb-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 24px 4px 6px;
+      max-width: 190px;
+    }
+
+    .attach-thumb-img {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .attach-thumb-name {
+      font-size: 0.74rem;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .attach-remove-btn {
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      width: 18px;
+      height: 18px;
+      min-height: 18px;
+      padding: 0;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .attach-remove-btn:hover {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .ag-working-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ag-working-head {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .ag-working-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ag-step-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    .ag-step-icon {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .ag-step-row.done .ag-step-icon {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .ag-step-row.progress .ag-step-icon {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+    }
+
+    .ag-step-row.failed .ag-step-icon {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: var(--danger);
+    }
+
+    .ag-step-title {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ag-step-badge {
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .ag-step-row.done .ag-step-badge {
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .ag-step-row.progress .ag-step-badge {
+      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    @keyframes pendingPulse {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35), 0 0 12px rgba(16, 185, 129, 0.4);
+      }
+
+      50% {
+        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.5), 0 0 18px rgba(16, 185, 129, 0.6);
+      }
+    }
+
+    @keyframes pendingPulseDanger {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35), 0 0 12px rgba(239, 68, 68, 0.4);
+      }
+
+      50% {
+        box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.5), 0 0 18px rgba(239, 68, 68, 0.6);
+      }
+    }
+
+    @keyframes sheetUp {
+      from {
+        transform: translateY(24px);
+        opacity: 0.7;
+      }
+
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @keyframes msgIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .chip,
+    .btn-primary,
+    .btn-ghost,
+    .slim-pill-btn,
+    .folder-bar-btn,
+    .nav-btn,
+    .send-circle-btn {
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.22s ease, transform 0.12s ease, opacity 0.18s ease;
+    }
+
+    .chip:active,
+    .btn-primary:active,
+    .btn-ghost:active,
+    .slim-pill-btn:active,
+    .folder-bar-btn:active,
+    .send-circle-btn:active {
+      transform: scale(0.96);
+    }
+
+    .chip[data-action="accept"].has-pending,
+    .chip[data-action="run"].has-pending {
+      animation: pendingPulse 2s ease-in-out infinite;
+    }
+
+    .chip[data-action="reject"].has-pending,
+    .chip[data-action="stop"].has-pending {
+      animation: pendingPulseDanger 2s ease-in-out infinite;
+    }
+
+    .modal-backdrop.bottom-sheet .modal-card {
+      animation: sheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .chat-box,
+    .terminal-output,
+    .h-scroll {
+      scroll-behavior: smooth;
+      overscroll-behavior-y: contain;
+    }
+
+    .chat-msg {
+      animation: msgIn 0.18s ease-out;
+    }
+
+    .send-circle-btn.stop-mode {
+      background: #dc2626;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(220, 38, 38, 0.45);
+    }
+    .send-circle-btn:disabled {
+      opacity: 0.42;
+      cursor: default;
+      transform: none;
+    }
+
+    .queued-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .queued-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.74rem;
+    }
+
+    .queued-title {
+      font-weight: 700;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .queued-count {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .queued-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    .queued-item-text {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.8rem;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .queued-icon-btn {
+      width: 28px;
+      height: 28px;
+      min-height: 28px;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .queued-icon-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+    }
+
+    .queued-icon-btn.bolt:hover {
+      color: var(--accent);
+    }
+
+    .queued-icon-btn.del:hover {
+      color: var(--danger);
+    }
+
+    .modal-backdrop.bottom-sheet {
+      align-items: flex-end;
+      padding: 0;
+    }
+
+    .modal-backdrop.bottom-sheet .modal-card {
+      border-radius: 20px 20px 0 0;
+      max-width: 680px;
+      width: 100%;
+      max-height: 80dvh;
     }
 
     .chat-role {
@@ -440,14 +937,29 @@
       margin-bottom: 4px;
     }
 
-    .chat-bubble h1, .chat-bubble h2, .chat-bubble h3, .chat-bubble h4 {
+    .chat-bubble h1,
+    .chat-bubble h2,
+    .chat-bubble h3,
+    .chat-bubble h4 {
       margin: 8px 0 4px;
       font-size: 0.95rem;
       color: var(--text);
     }
-    .chat-bubble p { margin: 5px 0; }
-    .chat-bubble ul, .chat-bubble ol { padding-left: 18px; margin: 5px 0; }
-    .chat-bubble li { margin: 3px 0; }
+
+    .chat-bubble p {
+      margin: 5px 0;
+    }
+
+    .chat-bubble ul,
+    .chat-bubble ol {
+      padding-left: 18px;
+      margin: 5px 0;
+    }
+
+    .chat-bubble li {
+      margin: 3px 0;
+    }
+
     .chat-bubble code {
       background: var(--bg);
       padding: 2px 5px;
@@ -455,6 +967,7 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 0.82em;
     }
+
     .chat-bubble pre {
       position: relative;
       background: var(--code-bg);
@@ -466,11 +979,13 @@
       border: 1px solid var(--border);
       max-width: 100%;
     }
+
     .chat-bubble pre code {
       background: transparent;
       color: inherit;
       padding: 0;
     }
+
     .code-copy-btn {
       position: absolute;
       top: 6px;
@@ -483,6 +998,7 @@
       color: #fafafa;
       border: 1px solid rgba(255, 255, 255, 0.16);
     }
+
     .code-copy-btn.copied {
       background: var(--accent);
       color: var(--accent-fg);
@@ -499,7 +1015,10 @@
       max-width: 100%;
       min-width: 0;
     }
-    .h-scroll::-webkit-scrollbar { display: none; }
+
+    .h-scroll::-webkit-scrollbar {
+      display: none;
+    }
 
     .chip {
       display: inline-flex;
@@ -516,12 +1035,17 @@
       border: 1px solid var(--border);
       cursor: pointer;
     }
-    .chip:active { transform: scale(0.97); }
+
+    .chip:active {
+      transform: scale(0.97);
+    }
+
     .chip.accent {
       background: var(--accent-soft);
       border-color: var(--accent-border);
       color: var(--accent);
     }
+
     .chip.danger {
       background: var(--danger-soft);
       border-color: rgba(239, 68, 68, 0.3);
@@ -577,27 +1101,32 @@
       text-align: center;
       padding: 12px;
     }
+
     .screen-frame.has-image {
       padding: 0;
       border-style: solid;
       background: #000;
       cursor: crosshair;
     }
+
     .screen-frame.zoomed {
       overflow: auto;
       display: block;
       max-height: 70dvh;
     }
+
     .screen-frame img {
       width: 100%;
       height: auto;
       display: block;
       user-select: none;
     }
+
     .screen-frame.zoomed img {
       width: 200%;
       max-width: none;
     }
+
     .tap-indicator {
       position: absolute;
       width: 24px;
@@ -609,9 +1138,17 @@
       pointer-events: none;
       animation: tapPulse 0.55s ease-out forwards;
     }
+
     @keyframes tapPulse {
-      0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
-      100% { transform: translate(-50%, -50%) scale(1.7); opacity: 0; }
+      0% {
+        transform: translate(-50%, -50%) scale(0.5);
+        opacity: 1;
+      }
+
+      100% {
+        transform: translate(-50%, -50%) scale(1.7);
+        opacity: 0;
+      }
     }
 
     /* Terminal */
@@ -661,8 +1198,14 @@
       white-space: normal;
       word-break: break-word;
     }
-    .file-item:last-child { border-bottom: none; }
-    .file-item:hover { background: var(--surface); }
+
+    .file-item:last-child {
+      border-bottom: none;
+    }
+
+    .file-item:hover {
+      background: var(--surface);
+    }
 
     .file-left {
       display: flex;
@@ -683,9 +1226,22 @@
       font-weight: 700;
       flex-shrink: 0;
     }
-    .git-badge.M { background: var(--warn-soft); color: var(--warn); }
-    .git-badge.A, .git-badge.U { background: var(--accent-soft); color: var(--accent); }
-    .git-badge.D { background: var(--danger-soft); color: var(--danger); }
+
+    .git-badge.M {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
+    .git-badge.A,
+    .git-badge.U {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .git-badge.D {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
 
     .diff-box {
       background: var(--code-bg);
@@ -698,10 +1254,26 @@
       font-size: 0.78rem;
       line-height: 1.45;
     }
-    .diff-line { white-space: pre; padding: 0 4px; }
-    .diff-line.add { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; }
-    .diff-line.del { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
-    .diff-line.hunk { color: #38bdf8; font-weight: 600; }
+
+    .diff-line {
+      white-space: pre;
+      padding: 0 4px;
+    }
+
+    .diff-line.add {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+    }
+
+    .diff-line.del {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+    }
+
+    .diff-line.hunk {
+      color: #38bdf8;
+      font-weight: 600;
+    }
 
     .code-editor {
       min-height: 260px;
@@ -724,28 +1296,37 @@
       -webkit-backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      flex-wrap: nowrap;
+      overflow: hidden;
       z-index: 50;
     }
 
     .nav-btn {
       min-height: 44px;
       height: 100%;
+      min-width: 0;
       border-radius: 0;
       background: transparent;
       color: var(--text-dim);
       flex-direction: column;
-      gap: 3px;
-      font-size: 0.7rem;
+      gap: 2px;
+      font-size: 10.5px;
       font-weight: 600;
       padding: 6px 2px;
       border-top: 2px solid transparent;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+
     .nav-btn svg {
-      width: 19px;
-      height: 19px;
+      width: 18px;
+      height: 18px;
       stroke-width: 1.8;
+      flex-shrink: 0;
     }
+
     .nav-btn.active {
       color: var(--accent);
       border-top-color: var(--accent);
@@ -766,9 +1347,15 @@
       background-size: 200% 100%;
       animation: shimmer 1.2s infinite;
     }
+
     @keyframes shimmer {
-      0% { background-position: 200% 0; }
-      100% { background-position: -200% 0; }
+      0% {
+        background-position: 200% 0;
+      }
+
+      100% {
+        background-position: -200% 0;
+      }
     }
 
     /* Modals & Toasts */
@@ -826,22 +1413,56 @@
       left: 50%;
       bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 12px);
       transform: translateX(-50%) translateY(14px);
-      max-width: 90vw;
-      padding: 10px 16px;
+      width: max-content;
+      max-width: min(360px, calc(100vw - 24px));
+      padding: 10px 12px 10px 14px;
       border-radius: 12px;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       font-weight: 600;
-      background: var(--card);
+      line-height: 1.35;
+      background: rgba(17, 17, 20, 0.96);
       color: var(--text);
       border: 1px solid var(--accent-border);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease, transform 0.2s ease;
       z-index: 120;
     }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .toast.error { border-color: rgba(239, 68, 68, 0.5); color: var(--danger); }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+      pointer-events: auto;
+    }
+
+    .toast.error {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .toast-msg {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .toast-close {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0 2px;
+      min-height: auto;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
 
     .spinner {
       width: 14px;
@@ -851,21 +1472,36 @@
       border-radius: 50%;
       animation: spin 0.7s linear infinite;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
 
     @media (max-width: 380px) {
-      .topbar, .sub-header, .main-content { padding-left: 10px; padding-right: 10px; }
-      .card { padding: 12px; }
+
+      .topbar,
+      .sub-header,
+      .main-content {
+        padding-left: 10px;
+        padding-right: 10px;
+      }
+
+      .card {
+        padding: 12px;
+      }
     }
   </style>
 </head>
+
 <body>
   <div class="app-shell">
     <!-- 1. Sticky Top Navbar: Brand Left, Key & Theme Right -->
     <header class="topbar">
       <div class="brand">
-        <span class="brand-dot"></span>
-        <span>Antigravity</span>
+        <img class="brand-logo" src="/brand-logo.png" alt="Antigravity Remote" />
+        <span>Antigravity Remote</span>
       </div>
       <div class="top-actions">
         <button id="settingsToggleBtn" class="btn-ghost btn-sm" type="button">Key</button>
@@ -876,7 +1512,8 @@
     <!-- 2. Centered Status Row + Full-Width Project Chooser -->
     <div class="sub-header">
       <div class="status-row">
-        <span id="wsStatusBadge" class="pill" title="Live sync status"><span class="dot"></span><span id="wsStatusText">Polling</span></span>
+        <span id="wsStatusBadge" class="pill" title="Live sync status"><span class="dot"></span><span
+            id="wsStatusText">Polling</span></span>
         <span id="systemHealthPill" class="pill hidden" title="PC CPU & RAM"></span>
         <button id="statusBadge" class="pill" type="button" title="Quick reconnect">
           <span class="dot"></span>
@@ -894,150 +1531,242 @@
         <input id="apiKeyInput" type="password" placeholder="API Key (x-api-key)" autocomplete="off" />
       </section>
 
-      <!-- File / Folder Chooser -->
+      <!-- App-style Single Clickable Workspace Folder Bar (Opens Bottom Sheet across all pages) -->
       <div class="project-row">
-        <select id="projectSelect" aria-label="Project Folder">
-          <option value="">Loading projects...</option>
-        </select>
-        <button id="browsePcBtn" class="btn-ghost btn-sm" type="button" title="Browse PC folders">Browse</button>
-        <button id="refreshProjectsBtn" class="btn-ghost btn-icon" type="button" title="Refresh projects & windows">↻</button>
-        <button id="closeWindowBtn" class="btn-danger btn-icon hidden" type="button" title="Close extra IDE window">✕</button>
+        <button id="folderBarBtn" class="folder-bar-btn" type="button" title="Choose workspace folder on PC">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            style="color:var(--accent);flex-shrink:0">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+          </svg>
+          <span id="folderBarPath" class="mono"
+            style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:0.78rem;">Loading
+            workspace...</span>
+          <span style="color:var(--text-muted);font-size:0.75rem;">▾</span>
+        </button>
+        <button id="closeWindowBtn" class="btn-danger btn-icon hidden" type="button"
+          title="Close extra IDE window">✕</button>
       </div>
     </div>
 
     <main class="main-content">
-      <!-- TAB 1: CHAT / PROMPT -->
+      <!-- TAB 1: IDE CHAT -->
       <section id="tab-chat" class="tab-panel">
-        <!-- Single-Card Conversation -->
-        <div class="card">
+        <div class="card" style="padding:10px 12px;">
           <div class="card-header">
-            <span class="card-title">Conversation</span>
+            <span class="card-title">IDE Chat</span>
             <div class="header-controls">
-              <label class="toggle-wrap"><input id="alertToggle" type="checkbox" /><span>Alert</span></label>
-              <label class="toggle-wrap"><input id="autoChatToggle" type="checkbox" /><span>Auto</span></label>
-              <button id="refreshChatBtn" class="btn-ghost btn-sm" type="button">Refresh</button>
+              <button id="autoChatBtn" class="slim-pill-btn" type="button" title="Toggle Auto Refresh">Auto</button>
+              <button id="refreshChatBtn" class="slim-pill-btn" type="button" title="Refresh Chat">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <polyline points="23 4 23 10 17 10" />
+                  <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                </svg>
+                <span>Refresh</span>
+              </button>
             </div>
           </div>
           <div id="chatBox" class="chat-box">
-            <div class="empty-state">Waiting for Antigravity conversation...</div>
+            <div class="empty-state">No chat messages yet. Send a prompt or tap the folder bar above to switch
+              workspaces.</div>
           </div>
         </div>
 
-        <!-- Single-Card Prompt & Quick Actions -->
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Quick Actions</span>
-            <div class="header-controls">
-              <select id="modelSelect" aria-label="AI Model" style="width:auto;max-width:165px;padding-top:5px;padding-bottom:5px;font-size:0.78rem;">
-                <option value="">Auto / Default</option>
-              </select>
-              <button id="refreshModelsBtn" class="btn-ghost btn-sm" type="button">↻</button>
-            </div>
-          </div>
+        <!-- Quick IDE Action Chips -->
+        <div class="h-scroll">
+          <button class="chip accent" type="button" data-action="accept">✓ Accept</button>
+          <button class="chip danger" type="button" data-action="reject">✕ Reject</button>
+          <button class="chip danger" type="button" data-action="stop">■ Stop</button>
+          <button class="chip accent" type="button" data-action="run">▶ Run</button>
+          <button class="chip" type="button" data-action="new-chat">+ New Chat</button>
+          <button class="chip" type="button" data-action="save">Save</button>
+          <button class="chip" type="button" data-action="escape">Esc</button>
+          <button class="chip" type="button" data-action="enter">Enter</button>
+        </div>
 
-          <div class="h-scroll">
-            <button class="chip accent" type="button" data-action="accept">Accept</button>
-            <button class="chip accent" type="button" data-action="run">Run</button>
-            <button class="chip danger" type="button" data-action="reject">Reject</button>
-            <button class="chip danger" type="button" data-action="stop">Stop</button>
-            <button class="chip" type="button" data-action="new-chat">New Chat</button>
-            <button class="chip" type="button" data-action="save">Save</button>
-          </div>
+        <div id="snippetsBar" class="h-scroll"></div>
+        <div id="queuedMessagesCard" class="queued-card hidden"></div>
+        <div id="attachPreviewBar" class="attach-preview-bar hidden"></div>
+        <input id="chatFileInput" type="file" multiple class="hidden"
+          accept="image/*,.txt,.md,.json,.js,.ts,.py,.html,.css,.pdf" />
 
-          <div id="snippetsBar" class="h-scroll"></div>
-          <div id="attachChip" class="chip accent hidden" style="align-self:flex-start;"></div>
-          <input id="chatFileInput" type="file" class="hidden" accept="image/*,.txt,.md,.json,.js,.ts,.py,.html,.css,.pdf" />
-
-          <!-- 4. Full-width Prompt Textarea + Dedicated Bottom Action Row -->
-          <textarea id="promptInput" class="prompt-textarea" rows="2" placeholder="Ask Antigravity anything..."></textarea>
-
+        <!-- App-style Unified Composer: Textarea on top, Attach | Model Pill | Mic + Circle Send below -->
+        <div class="composer-card">
+          <textarea id="promptInput" class="prompt-textarea" rows="2"
+            placeholder="Ask Antigravity anything..."></textarea>
           <div class="prompt-toolbar">
-            <div class="prompt-tools-left">
-              <button id="attachFileBtn" class="btn-ghost btn-icon" type="button" title="Attach file or image">📎</button>
-              <button id="micBtn" class="btn-ghost btn-icon" type="button" title="Voice input">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                  <line x1="12" y1="19" x2="12" y2="22"/>
+            <div class="prompt-tools-left" style="flex:1;min-width:0;">
+              <button id="attachFileBtn" class="btn-ghost btn-icon" type="button" title="Attach file or image">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path
+                    d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                 </svg>
               </button>
-              <button id="micLangBtn" class="btn-ghost btn-sm" type="button">EN</button>
+              <div class="model-pill-wrap">
+                <select id="modelSelect" class="model-pill-select" aria-label="AI Model">
+                  <option value="">Select Model</option>
+                </select>
+              </div>
             </div>
-            <button id="sendBtn" class="btn-primary" type="button"><span>Send</span></button>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button id="micBtn" class="btn-ghost btn-icon" type="button" title="Voice input">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" y1="19" x2="12" y2="22" />
+                </svg>
+              </button>
+              <button id="sendBtn" class="btn-primary send-circle-btn" type="button" title="Send prompt">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5" />
+                  <polyline points="5 12 12 5 19 12" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- TAB 2: FILES -->
-      <section id="tab-files" class="tab-panel hidden">
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Explorer</span>
-            <div class="header-controls">
-              <button id="filesUpBtn" class="btn-ghost btn-sm" type="button">↑ Up</button>
-              <button id="refreshFilesBtn" class="btn-ghost btn-sm" type="button">Reload</button>
-            </div>
-          </div>
-          <div id="filesBreadcrumb" class="mono" style="font-size:0.76rem;color:var(--text-muted);word-break:break-all;">/</div>
-          <div id="fileList" class="file-list">
-            <div class="empty-state">Select a project to browse files.</div>
-          </div>
-        </div>
-
-        <div id="editorCard" class="card hidden">
-          <div class="card-header">
-            <span id="editingFileName" class="card-title mono" style="word-break:break-all;">file</span>
-            <button id="saveFileBtn" class="btn-primary btn-sm" type="button"><span>Save File</span></button>
-          </div>
-          <textarea id="fileEditor" class="code-editor mono" spellcheck="false"></textarea>
-        </div>
-      </section>
-
-      <!-- TAB 3: TERMINAL -->
-      <section id="tab-terminal" class="tab-panel hidden">
-        <div class="card">
-          <div class="card-header">
-            <span class="card-title">Terminal · <span id="termProjectLabel" class="mono">No project</span></span>
-            <div class="header-controls">
-              <label class="toggle-wrap"><input id="termAutoScroll" type="checkbox" checked /><span>Auto-scroll</span></label>
-              <button id="copyTermBtn" class="btn-ghost btn-sm" type="button">Copy</button>
-              <button id="clearTermBtn" class="btn-ghost btn-sm" type="button">Clear</button>
-            </div>
-          </div>
-          <div class="h-scroll">
-            <button class="chip" type="button" data-cmd="git status">git status</button>
-            <button class="chip" type="button" data-cmd="git pull">git pull</button>
-            <button class="chip" type="button" data-cmd="npm run build">npm run build</button>
-            <button class="chip" type="button" data-cmd="npm test">npm test</button>
-          </div>
-          <div class="project-row">
-            <input id="termCmdInput" class="mono" type="text" placeholder="Enter shell command..." />
-            <button id="runCmdBtn" class="btn-primary" type="button"><span>Run</span></button>
-          </div>
-          <pre id="termOutput" class="terminal-output mono">$ Ready.</pre>
-        </div>
-      </section>
-
-      <!-- TAB 4: GIT -->
+      <!-- TAB 2: GIT -->
       <section id="tab-git" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
-            <span class="card-title">Git · <span id="gitBranchLabel" class="mono">...</span></span>
-            <button id="refreshGitBtn" class="btn-ghost btn-sm" type="button">Refresh</button>
+            <span class="card-title">Branch: <span id="gitBranchLabel" class="mono">...</span></span>
+            <div class="header-controls">
+              <button id="gitFullDiffBtn" class="btn-ghost btn-sm" type="button">Full Diff</button>
+              <button id="refreshGitBtn" class="btn-ghost btn-sm" type="button">↻ Refresh</button>
+            </div>
+          </div>
+          <input id="gitCommitMsg" type="text" placeholder="Commit message..." />
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <label class="toggle-wrap"><input id="gitPushCheck" type="checkbox" /><span>Push after commit</span></label>
+            <button id="gitCommitBtn" class="btn-primary btn-sm" type="button"><span>↑ Commit</span></button>
           </div>
           <div id="gitFileList" class="file-list">
             <div class="empty-state">Tap Refresh to inspect git status.</div>
           </div>
           <div id="gitDiffBox" class="diff-box mono hidden"></div>
-          <input id="gitCommitMsg" type="text" placeholder="Commit message..." />
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <button id="gitCommitBtn" class="btn-ghost" type="button"><span>Commit</span></button>
-            <button id="gitCommitPushBtn" class="btn-primary" type="button"><span>Commit &amp; Push</span></button>
+        </div>
+
+        <!-- Git Quick Buttons + Git Command Terminal -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Git Terminal</span>
+            <button id="clearGitTermBtn" class="btn-ghost btn-sm" type="button">Clear</button>
+          </div>
+          <div class="h-scroll">
+            <button class="chip" type="button" data-git-cmd="git status">git status</button>
+            <button class="chip" type="button" data-git-cmd="git pull">git pull</button>
+            <button class="chip" type="button" data-git-cmd="git add .">git add .</button>
+            <button class="chip" type="button" data-git-prefill='git commit -m ""'>git commit -m ""</button>
+            <button class="chip" type="button" data-git-cmd="git push">git push</button>
+            <button class="chip" type="button" data-git-cmd="git diff">git diff</button>
+            <button class="chip" type="button" data-git-cmd="git log -n 5 --oneline">git log -n 5 --oneline</button>
+          </div>
+          <pre id="gitTermOutput" class="terminal-output mono"
+            style="min-height:110px;max-height:200px;">$ Ready for git commands.</pre>
+          <div class="project-row">
+            <input id="gitCmdInput" class="mono" type="text"
+              placeholder="Type git command (e.g. git checkout -b feat)..." />
+            <button id="runGitCmdBtn" class="btn-primary btn-sm" type="button"><span>Run</span></button>
           </div>
         </div>
       </section>
 
-      <!-- TAB 5: SCREEN -->
+      <!-- TAB 4: TERMINAL (App-style Console + History Arrows + Pinned Input) -->
+      <section id="tab-terminal" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Terminal · <span id="termProjectLabel" class="mono">No project</span></span>
+            <div class="header-controls">
+              <label class="toggle-wrap"><input id="termAutoScroll" type="checkbox"
+                  checked /><span>Auto-scroll</span></label>
+              <button id="copyTermBtn" class="btn-ghost btn-sm" type="button">Copy</button>
+              <button id="clearTermBtn" class="btn-ghost btn-sm" type="button">Clear</button>
+            </div>
+          </div>
+          <div class="h-scroll">
+            <button class="chip" type="button" data-cmd="ag-remote status">ag-remote status</button>
+            <button class="chip" type="button" data-cmd="ag-remote start">ag-remote start</button>
+            <button class="chip" type="button" data-cmd="ag-remote tunnel">ag-remote tunnel</button>
+            <button class="chip" type="button" data-cmd="ag-remote funnel">ag-remote funnel</button>
+            <button class="chip" type="button" data-cmd="ag-remote lan">ag-remote lan</button>
+            <button class="chip" type="button" data-cmd="ag-remote restart-daemon">ag-remote restart-daemon</button>
+            <button class="chip" type="button" data-cmd="ag-remote stop --all">ag-remote stop --all</button>
+          </div>
+          <pre id="termOutput" class="terminal-output mono">$ Ready.</pre>
+          <div class="project-row">
+            <button id="termPrevBtn" class="btn-ghost btn-icon" type="button" title="Previous command">↑</button>
+            <button id="termNextBtn" class="btn-ghost btn-icon" type="button" title="Next command">↓</button>
+            <input id="termCmdInput" class="mono" type="text" placeholder="Type command (e.g. dir, whoami)..." />
+            <button id="runCmdBtn" class="btn-primary send-circle-btn" type="button" title="Run command">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                stroke-linecap="round" stroke-linejoin="round">
+                <line x1="12" y1="19" x2="12" y2="5" />
+                <polyline points="5 12 12 5 19 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SYSTEM & POWER (Matching Android SystemControlScreen + Live Screen) -->
+      <section id="tab-system" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Host PC Health</span>
+            <button id="refreshSysBtn" class="btn-ghost btn-sm" type="button">Refresh</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">
+            <div style="padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg-elevated);">
+              <div style="font-size:0.72rem;color:var(--text-muted);">CPU</div>
+              <div id="sysCpuLabel" class="mono" style="font-size:1rem;font-weight:700;margin-top:2px;">--%</div>
+            </div>
+            <div style="padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg-elevated);">
+              <div style="font-size:0.72rem;color:var(--text-muted);">RAM</div>
+              <div id="sysRamLabel" class="mono" style="font-size:1rem;font-weight:700;margin-top:2px;">--%</div>
+            </div>
+            <div style="padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg-elevated);">
+              <div style="font-size:0.72rem;color:var(--text-muted);">Uptime</div>
+              <div id="sysUptimeLabel" class="mono" style="font-size:1rem;font-weight:700;margin-top:2px;">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Restart Server</span>
+          </div>
+          <p style="font-size:0.84rem;color:var(--text-muted);">Cleanly restarts the Antigravity Remote server on your
+            PC.</p>
+          <button id="sysRestartBtn" class="btn-primary" type="button"><span>Restart Server</span></button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Stop Server</span>
+          </div>
+          <p style="font-size:0.84rem;color:var(--text-muted);">Gracefully stops the Antigravity Remote server.</p>
+          <button id="sysStopBtn" class="btn-ghost" type="button"><span>Stop Server</span></button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Shutdown PC</span>
+          </div>
+          <p style="font-size:0.84rem;color:var(--text-muted);">Powers off the host computer. Protected by a 2-step
+            confirmation dialog.</p>
+          <button id="sysShutdownBtn" class="btn-danger" type="button"><span>Shutdown PC</span></button>
+        </div>
+
+        <div id="sysPowerOutput" class="card hidden">
+          <pre id="sysPowerOutputText" class="terminal-output mono" style="min-height:auto;max-height:140px;"></pre>
+        </div>
+      </section>
+
+      <!-- TAB 4: LIVE SCREEN (Dedicated Page) -->
       <section id="tab-screen" class="tab-panel hidden">
         <div id="screenCard" class="card">
           <div class="card-header">
@@ -1061,32 +1790,49 @@
     </main>
   </div>
 
-  <!-- Sticky Glass Bottom Navigation -->
+  <!-- Sticky Glass Bottom Navigation (5 App-style Tabs: IDE Chat, Git, Terminal, Screen, System) -->
   <nav class="bottom-nav" aria-label="Primary Tabs">
     <button class="nav-btn active" type="button" data-tab="chat">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      <span>Chat</span>
-    </button>
-    <button class="nav-btn" type="button" data-tab="files">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-      <span>Files</span>
-    </button>
-    <button class="nav-btn" type="button" data-tab="terminal">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-      <span>Terminal</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      </svg>
+      <span>IDE Chat</span>
     </button>
     <button class="nav-btn" type="button" data-tab="git">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <circle cx="18" cy="18" r="3" />
+        <circle cx="6" cy="6" r="3" />
+        <path d="M13 6h3a2 2 0 0 1 2 2v7" />
+        <line x1="6" y1="9" x2="6" y2="21" />
+      </svg>
       <span>Git</span>
     </button>
+    <button class="nav-btn" type="button" data-tab="terminal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <polyline points="4 17 10 11 4 5" />
+        <line x1="12" y1="19" x2="20" y2="19" />
+      </svg>
+      <span>Terminal</span>
+    </button>
     <button class="nav-btn" type="button" data-tab="screen">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <rect x="2" y="3" width="20" height="14" rx="2" />
+        <line x1="8" y1="21" x2="16" y2="21" />
+        <line x1="12" y1="17" x2="12" y2="21" />
+      </svg>
       <span>Screen</span>
+    </button>
+    <button class="nav-btn" type="button" data-tab="system">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+        <line x1="12" y1="2" x2="12" y2="12" />
+      </svg>
+      <span>System</span>
     </button>
   </nav>
 
-  <!-- Folder Browser Modal -->
-  <div id="browseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+  <!-- App-style Bottom Sheet Folder Browser Modal -->
+  <div id="browseModal" class="modal-backdrop bottom-sheet hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
         <span class="card-title">Open Folder on PC</span>
@@ -1098,11 +1844,13 @@
           <button id="browseUpBtn" class="btn-ghost btn-sm" type="button">↑ Up</button>
         </div>
         <div id="browseDrives" class="h-scroll"></div>
-        <div id="browseCurrentPath" class="mono" style="font-size:0.76rem;color:var(--text-muted);word-break:break-all;"></div>
+        <div id="browseCurrentPath" class="mono"
+          style="font-size:0.76rem;color:var(--text-muted);word-break:break-all;"></div>
         <div id="browseFolderList" class="file-list" style="max-height:240px;"></div>
       </div>
       <div class="modal-footer">
-        <button id="openThisFolderBtn" class="btn-primary" style="width:100%;" type="button"><span>Open This Folder</span></button>
+        <button id="openThisFolderBtn" class="btn-primary" style="width:100%;" type="button"><span>Open This
+            Folder</span></button>
       </div>
     </div>
   </div>
@@ -1124,7 +1872,29 @@
     </div>
   </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- Unsaved / Unaccepted Changes Folder Switch Modal -->
+  <div id="folderSwitchModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="card-title">Unsaved / Unaccepted Changes</span>
+      </div>
+      <div class="modal-body">
+        <p id="folderSwitchMessage" style="font-size:0.86rem;color:var(--text-muted);white-space:pre-line;"></p>
+      </div>
+      <div class="modal-footer" style="flex-wrap:wrap;justify-content:flex-end;">
+        <button id="folderSwitchCancelBtn" class="btn-ghost btn-sm" type="button">Cancel</button>
+        <button id="folderSwitchDontSaveBtn" class="btn-ghost btn-sm"
+          style="color:var(--danger);border-color:rgba(239,68,68,0.4);" type="button">Don't Save</button>
+        <button id="folderSwitchSaveBtn" class="btn-primary btn-sm" type="button"><span>Save &amp;
+            Switch</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toastMsg" class="toast-msg"></span>
+    <button id="toastCloseBtn" class="toast-close" type="button" aria-label="Close">×</button>
+  </div>
 
   <script>
     const STORAGE_KEY = 'antigravity_remote_api_key';
@@ -1132,7 +1902,6 @@
     const STORAGE_PROJECT = 'antigravity_remote_project';
     const STORAGE_THEME = 'antigravity_remote_theme';
     const STORAGE_SNIPPETS = 'antigravity_remote_snippets';
-    const STORAGE_ALERT = 'antigravity_remote_alert';
     const DEFAULT_SNIPPETS = ['Fix lint & build errors', 'Summarize recent changes', 'Write unit tests'];
 
     (function bootstrapQueryParams() {
@@ -1157,21 +1926,18 @@
     const wsStatusBadge = $('wsStatusBadge');
     const wsStatusText = $('wsStatusText');
     const systemHealthPill = $('systemHealthPill');
-    const projectSelect = $('projectSelect');
-    const refreshProjectsBtn = $('refreshProjectsBtn');
+    const folderBarBtn = $('folderBarBtn');
+    const folderBarPath = $('folderBarPath');
     const closeWindowBtn = $('closeWindowBtn');
     const chatBox = $('chatBox');
     const refreshChatBtn = $('refreshChatBtn');
-    const autoChatToggle = $('autoChatToggle');
-    const alertToggle = $('alertToggle');
+    const autoChatBtn = $('autoChatBtn');
     const modelSelect = $('modelSelect');
-    const refreshModelsBtn = $('refreshModelsBtn');
     const snippetsBar = $('snippetsBar');
     const attachFileBtn = $('attachFileBtn');
     const chatFileInput = $('chatFileInput');
-    const attachChip = $('attachChip');
+    const attachPreviewBar = $('attachPreviewBar');
     const micBtn = $('micBtn');
-    const micLangBtn = $('micLangBtn');
     const promptInput = $('promptInput');
     const sendBtn = $('sendBtn');
     const screenCard = $('screenCard');
@@ -1189,21 +1955,12 @@
     const termCmdInput = $('termCmdInput');
     const runCmdBtn = $('runCmdBtn');
     const termOutput = $('termOutput');
-    const filesUpBtn = $('filesUpBtn');
-    const refreshFilesBtn = $('refreshFilesBtn');
-    const filesBreadcrumb = $('filesBreadcrumb');
-    const fileList = $('fileList');
-    const editorCard = $('editorCard');
-    const editingFileName = $('editingFileName');
-    const fileEditor = $('fileEditor');
-    const saveFileBtn = $('saveFileBtn');
     const gitBranchLabel = $('gitBranchLabel');
     const refreshGitBtn = $('refreshGitBtn');
     const gitFileList = $('gitFileList');
     const gitDiffBox = $('gitDiffBox');
     const gitCommitMsg = $('gitCommitMsg');
     const gitCommitBtn = $('gitCommitBtn');
-    const gitCommitPushBtn = $('gitCommitPushBtn');
     const toastEl = $('toast');
 
     let toastTimer = null;
@@ -1211,11 +1968,9 @@
     let chatInterval = null;
     let screenInterval = null;
     let autoRefreshPaused = false;
-    let currentSubpath = '';
-    let currentOpenFile = '';
+    let activeProjectPath = '.';
+    let activeProjectsDirPath = '';
     let activeWindowTitle = '';
-    let pendingReplyAlert = false;
-    let lastAgentSnapshot = '';
 
     // Theme
     function applyTheme(theme) {
@@ -1228,13 +1983,44 @@
       applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     });
 
+    function formatFriendlyError(status, bodyText = '') {
+      const raw = String(bodyText || '').trim();
+      const lower = raw.toLowerCase();
+      const isHtml = lower.includes('<!doctype') || lower.includes('<html') || lower.includes('<head');
+
+      if (status === 530 || lower.includes('cloudflare') || lower.includes('trycloudflare') || lower.includes('error 1033') || lower.includes('argo tunnel')) {
+        return 'Tunnel offline — PC disconnected or restarting. Waiting to reconnect...';
+      }
+      if (status === 502 || status === 503 || status === 504) {
+        return 'Server is starting or temporarily unreachable. Retrying...';
+      }
+      if (status === 401 || status === 403) {
+        return 'Invalid API Key — please rescan the QR code.';
+      }
+      if (status === 0 || lower.includes('failed to fetch') || lower.includes('networkerror') || lower.includes('load failed') || lower.includes('network request failed')) {
+        return 'Connection lost — check your internet or PC status.';
+      }
+      if (isHtml) {
+        return status
+          ? `Server returned an unexpected response (HTTP ${status}).`
+          : 'Connection lost — check your internet or PC status.';
+      }
+      return raw ? raw.slice(0, 140) : `Request failed (${status || 'network error'})`;
+    }
+
     function showToast(msg, isError = false) {
-      toastEl.textContent = msg;
+      const text = isError ? formatFriendlyError(null, msg) : String(msg || '');
+      $('toastMsg').textContent = text;
       toastEl.classList.toggle('error', isError);
       toastEl.classList.add('show');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3000);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3500);
     }
+
+    $('toastCloseBtn').onclick = () => {
+      clearTimeout(toastTimer);
+      toastEl.classList.remove('show');
+    };
 
     function openDialog({ title, message = '', withInput = false, placeholder = '', confirmLabel = 'Confirm', danger = false }) {
       return new Promise((resolve) => {
@@ -1267,8 +2053,7 @@
     function apiUrl(p) { return `${getServerUrl()}${p}`; }
     function getApiKey() { return apiKeyInput.value.trim(); }
     function getSelectedProject() {
-      const opt = projectSelect.options[projectSelect.selectedIndex];
-      return opt?.dataset?.projectPath || projectSelect.value || '.';
+      return activeProjectPath || '.';
     }
     function withWindowQuery(basePath) {
       if (!activeWindowTitle) return basePath;
@@ -1285,8 +2070,10 @@
 
     async function parseJsonResponse(res) {
       const text = await res.text();
-      try { return JSON.parse(text); } catch {
-        throw new Error(`HTTP ${res.status}: ${text.trim().slice(0, 120) || 'empty'}`);
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error(formatFriendlyError(res.status, text));
       }
     }
 
@@ -1297,36 +2084,31 @@
         apiKeyInput.focus();
         throw new Error('Please enter your API Key first.');
       }
-      const res = await fetch(apiUrl(path), { ...options, headers: { ...(options.headers || {}), 'x-api-key': apiKey } });
+      let res;
+      try {
+        res = await fetch(apiUrl(path), {
+          ...options,
+          headers: {
+            ...(options.headers || {}),
+            'Authorization': `Bearer ${apiKey}`,
+            'x-api-key': apiKey,
+          },
+        });
+      } catch (err) {
+        throw new Error(formatFriendlyError(0, err?.message || ''));
+      }
       const data = await parseJsonResponse(res);
-      if (!res.ok || data.ok === false) throw new Error(data.error || `Request failed (${res.status})`);
+      if (!res.ok || data.ok === false) {
+        throw new Error(formatFriendlyError(res.status, data.error || ''));
+      }
       return data;
     }
 
     promptInput.addEventListener('input', () => {
       promptInput.style.height = 'auto';
       promptInput.style.height = `${Math.min(180, promptInput.scrollHeight)}px`;
+      updateSendButtonState();
     });
-
-    alertToggle.checked = localStorage.getItem(STORAGE_ALERT) === '1';
-    alertToggle.addEventListener('change', () => localStorage.setItem(STORAGE_ALERT, alertToggle.checked ? '1' : '0'));
-    function playCompletionChime() {
-      try {
-        navigator.vibrate?.([80, 40, 80]);
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(660, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.14);
-        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(); osc.stop(ctx.currentTime + 0.26);
-      } catch {}
-    }
 
     function enhanceCodeBlocks(container) {
       container.querySelectorAll('pre').forEach((pre) => {
@@ -1350,7 +2132,7 @@
     }
 
     function getSnippets() {
-      try { const p = JSON.parse(localStorage.getItem(STORAGE_SNIPPETS) || 'null'); if (Array.isArray(p)) return p; } catch {}
+      try { const p = JSON.parse(localStorage.getItem(STORAGE_SNIPPETS) || 'null'); if (Array.isArray(p)) return p; } catch { }
       return [...DEFAULT_SNIPPETS];
     }
     function renderSnippets() {
@@ -1404,10 +2186,11 @@
     async function loadUnifiedProjects(prefer = '') {
       try {
         const [wins, pData] = await Promise.all([fetchWindowsList(), apiFetch('/api/projects')]);
+        activeProjectsDirPath = pData.projectsDir || '';
         const wsProjs = (pData.projects || []).map((it) => {
           const path = typeof it === 'string' ? it : (it.path || it.name);
           const label = typeof it === 'string' ? it : (it.label || it.name);
-          return { path, label, cleanName: label.replace(/\s*\(Current\)$/i, '').trim() || path };
+          return { path, label, cleanName: label.replace(/\s*\(Current\)$/i, '').trim() || path, isOpen: false };
         });
         const openWins = [], seen = new Set();
         for (const w of wins) {
@@ -1415,54 +2198,33 @@
           if (!cleanName || seen.has(cleanName.toLowerCase())) continue;
           seen.add(cleanName.toLowerCase());
           const m = wsProjs.find((p) => p.cleanName.toLowerCase() === cleanName.toLowerCase());
-          openWins.push({ cleanName, projectPath: m ? m.path : '.', value: m ? m.path : `__win__:${cleanName}` });
+          openWins.push({ cleanName, projectPath: m ? m.path : '.', isOpen: true });
         }
         const others = wsProjs.filter((p) => !seen.has(p.cleanName.toLowerCase()));
-        projectSelect.innerHTML = '';
-        if (!openWins.length && !others.length) {
-          projectSelect.innerHTML = '<option value="">No projects</option>'; activeWindowTitle = ''; return;
-        }
-        if (openWins.length) {
-          const g = document.createElement('optgroup'); g.label = 'Open in Antigravity';
-          openWins.forEach((w) => {
-            const o = document.createElement('option');
-            o.value = w.value; o.textContent = w.cleanName;
-            o.dataset.isOpen = '1'; o.dataset.windowTitle = w.cleanName;
-            o.dataset.projectPath = w.projectPath; o.dataset.folderName = w.cleanName;
-            g.appendChild(o);
-          });
-          projectSelect.appendChild(g);
-        }
-        if (others.length) {
-          const g = document.createElement('optgroup'); g.label = 'Other Projects';
-          others.forEach((p) => {
-            const o = document.createElement('option');
-            o.value = p.path; o.textContent = p.label;
-            o.dataset.isOpen = '0'; o.dataset.windowTitle = p.cleanName;
-            o.dataset.projectPath = p.path; o.dataset.folderName = p.cleanName;
-            g.appendChild(o);
-          });
-          projectSelect.appendChild(g);
-        }
-        const all = Array.from(projectSelect.options);
+        const all = [...openWins, ...others];
         const saved = localStorage.getItem(STORAGE_PROJECT);
-        let chosen = (prefer && all.find((o) => (o.dataset.folderName || '').toLowerCase() === prefer.toLowerCase()))
-          || (saved && all.find((o) => o.value === saved || o.dataset.folderName === saved))
-          || all.find((o) => o.dataset.isOpen === '1')
-          || (pData.defaultProject && all.find((o) => o.value === pData.defaultProject));
-        if (chosen) projectSelect.value = chosen.value;
-        const activeOpt = projectSelect.options[projectSelect.selectedIndex];
-        activeWindowTitle = activeOpt?.dataset.isOpen === '1' ? (activeOpt.dataset.windowTitle || activeOpt.dataset.folderName || '') : '';
-        closeWindowBtn.classList.toggle('hidden', !(openWins.length > 1 && activeOpt?.dataset.isOpen === '1'));
-        updateProjectLabels();
+        const chosen = (prefer && all.find((o) => o.cleanName.toLowerCase() === prefer.toLowerCase()))
+          || (saved && all.find((o) => o.projectPath === saved || o.cleanName === saved))
+          || openWins[0]
+          || (pData.defaultProject && all.find((o) => o.projectPath === pData.defaultProject))
+          || all[0];
+
+        activeProjectPath = chosen ? chosen.projectPath : '.';
+        activeWindowTitle = chosen && chosen.isOpen ? chosen.cleanName : '';
+        const displayName = chosen ? chosen.cleanName : (activeProjectsDirPath.split(/[\\/]/).filter(Boolean).pop() || 'Select Folder');
+        folderBarPath.textContent = displayName;
+        closeWindowBtn.classList.toggle('hidden', !(openWins.length > 1 && Boolean(activeWindowTitle)));
+        updateProjectLabels(displayName);
         sendWsSubscribe();
-      } catch { projectSelect.innerHTML = '<option value="">Unable to load</option>'; }
+      } catch {
+        folderBarPath.textContent = 'Select Folder';
+      }
     }
 
-    function updateProjectLabels() {
-      const opt = projectSelect.options[projectSelect.selectedIndex];
-      termProjectLabel.textContent = opt?.dataset?.folderName || getSelectedProject() || 'No project';
-      localStorage.setItem(STORAGE_PROJECT, projectSelect.value || '');
+    function updateProjectLabels(displayName = '') {
+      const label = displayName || folderBarPath.textContent || getSelectedProject() || 'No project';
+      termProjectLabel.textContent = label;
+      localStorage.setItem(STORAGE_PROJECT, activeProjectPath || '.');
     }
 
     async function waitForWindow(folderName, timeoutMs = 8000) {
@@ -1479,32 +2241,8 @@
     async function syncActiveProjectUI(folderName) {
       updateProjectLabels();
       sendWsSubscribe();
-      currentSubpath = '';
-      editorCard.classList.add('hidden');
       termOutput.textContent = `$ Ready in ${folderName || '.'}.`;
-      await Promise.all([refreshChat(true), loadModels(), loadFiles(''), loadGitStatus()]);
-    }
-
-    async function handleProjectSelectionChange() {
-      const opt = projectSelect.options[projectSelect.selectedIndex];
-      if (!opt || !opt.value) return;
-      const folderName = opt.dataset.folderName || opt.textContent;
-      autoRefreshPaused = true;
-      try {
-        if (opt.dataset.isOpen === '1') {
-          activeWindowTitle = opt.dataset.windowTitle || folderName;
-          showToast(`Switched to ${folderName}`);
-          await syncActiveProjectUI(folderName);
-        } else {
-          const pPath = opt.dataset.projectPath || opt.value;
-          showToast(`Opening "${folderName}"...`);
-          await apiFetch('/api/open-project', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: pPath, path: pPath }) });
-          await waitForWindow(folderName, 8000);
-          await loadUnifiedProjects(folderName);
-          showToast(`Switched to ${folderName}`);
-          await syncActiveProjectUI(folderName);
-        }
-      } catch (err) { showToast(err.message, true); } finally { autoRefreshPaused = false; }
+      await Promise.all([refreshChat(true), loadModels(), loadGitStatus()]);
     }
 
     async function loadModels() {
@@ -1525,23 +2263,56 @@
         showToast(`Model: ${modelSelect.value}`);
       } catch (err) { showToast(err.message, true); }
     });
-    refreshModelsBtn.addEventListener('click', loadModels);
+
+    let pendingAttachments = [];
+    function renderAttachPreview() {
+      attachPreviewBar.innerHTML = '';
+      attachPreviewBar.classList.toggle('hidden', pendingAttachments.length === 0);
+      pendingAttachments.forEach((att, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'attach-thumb-wrap';
+        if (att.isImage && att.previewUrl) {
+          const img = document.createElement('img');
+          img.className = 'attach-thumb-img';
+          img.src = att.previewUrl;
+          img.alt = att.name;
+          wrap.appendChild(img);
+        } else {
+          const icon = document.createElement('span');
+          icon.textContent = '📎';
+          icon.style.fontSize = '0.9rem';
+          wrap.appendChild(icon);
+        }
+        const nameEl = document.createElement('span');
+        nameEl.className = 'attach-thumb-name';
+        nameEl.textContent = att.name;
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'attach-remove-btn';
+        rmBtn.title = 'Remove attachment';
+        rmBtn.textContent = '×';
+        rmBtn.onclick = () => {
+          if (att.previewUrl) URL.revokeObjectURL(att.previewUrl);
+          pendingAttachments.splice(idx, 1);
+          renderAttachPreview();
+        };
+        wrap.append(nameEl, rmBtn);
+        attachPreviewBar.appendChild(wrap);
+      });
+    }
 
     attachFileBtn.addEventListener('click', () => chatFileInput.click());
-    chatFileInput.addEventListener('change', async () => {
-      const file = chatFileInput.files?.[0];
-      if (!file) return;
-      attachChip.classList.remove('hidden');
-      attachChip.innerHTML = `<span class="spinner"></span><span>Uploading ${file.name}...</span>`;
-      try {
-        const dataBase64 = await new Promise((res, rej) => {
-          const r = new FileReader(); r.onload = () => res(String(r.result || '')); r.onerror = () => rej(new Error('Read failed')); r.readAsDataURL(file);
-        });
-        await apiFetch('/api/chat-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: file.name, mimeType: file.type || 'application/octet-stream', dataBase64, windowTitle: activeWindowTitle || undefined }) });
-        attachChip.textContent = `📎 ${file.name}`;
-        showToast(`Attached ${file.name}`);
-        setTimeout(() => attachChip.classList.add('hidden'), 4500);
-      } catch (err) { attachChip.classList.add('hidden'); showToast(err.message, true); } finally { chatFileInput.value = ''; }
+    chatFileInput.addEventListener('change', () => {
+      const files = Array.from(chatFileInput.files || []);
+      if (!files.length) return;
+      for (const file of files) {
+        const isImage = (file.type || '').startsWith('image/');
+        const previewUrl = isImage ? URL.createObjectURL(file) : '';
+        pendingAttachments.push({ file, name: file.name, mimeType: file.type || 'application/octet-stream', isImage, previewUrl });
+      }
+      renderAttachPreview();
+      chatFileInput.value = '';
+      updateSendButtonState();
     });
 
     // 5. Continuous Voice Recognition with Auto-Restart
@@ -1554,13 +2325,7 @@
 
     if (!SpeechRecognition) {
       micBtn.disabled = true;
-      micLangBtn.classList.add('hidden');
     } else {
-      micLangBtn.addEventListener('click', () => {
-        micLang = micLang === 'en-US' ? 'bn-BD' : 'en-US';
-        micLangBtn.textContent = micLang === 'en-US' ? 'EN' : 'BN';
-        showToast(`Voice: ${micLang}`);
-      });
 
       function startVoiceSession() {
         recognition = new SpeechRecognition();
@@ -1612,7 +2377,7 @@
         if (isListening) {
           isListening = false;
           micBtn.classList.remove('mic-recording');
-          try { recognition?.stop(); } catch {}
+          try { recognition?.stop(); } catch { }
           return;
         }
         voiceBaseText = promptInput.value.trimEnd();
@@ -1629,50 +2394,279 @@
       });
     }
 
+    const COPY_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    const CHECK_ICON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+    const SEND_ARROW_SVG = sendBtn.innerHTML;
+    const STOP_ICON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>';
+    const EDIT_ICON_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+    const BOLT_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+
+    let hasInitialChatLoad = false;
+    let lastRenderedSignature = '';
+    let isAgentExecuting = false;
+    let isSendingPrompt = false;
+    let hasPendingAccept = false;
+    let lastGitFilesCount = 0;
+    let queuedMessages = [];
+
+    function updateSendButtonState() {
+      if (isSendingPrompt) {
+        sendBtn.disabled = true;
+        sendBtn.classList.remove('stop-mode');
+        sendBtn.innerHTML = '<span class="spinner"></span>';
+        return;
+      }
+      const hasInput = Boolean(promptInput.value.trim()) || pendingAttachments.length > 0;
+      if (isAgentExecuting && !hasInput) {
+        sendBtn.disabled = false;
+        sendBtn.classList.add('stop-mode');
+        sendBtn.innerHTML = STOP_ICON_SVG;
+        sendBtn.title = 'Stop Execution';
+      } else if (isAgentExecuting && hasInput) {
+        sendBtn.disabled = false;
+        sendBtn.classList.remove('stop-mode');
+        sendBtn.innerHTML = SEND_ARROW_SVG;
+        sendBtn.title = 'Queue Message';
+      } else {
+        sendBtn.disabled = !hasInput;
+        sendBtn.classList.remove('stop-mode');
+        sendBtn.innerHTML = SEND_ARROW_SVG;
+        sendBtn.title = 'Send prompt';
+      }
+    }
+    updateSendButtonState();
+
+    function renderQueuedMessages() {
+      const box = $('queuedMessagesCard');
+      box.innerHTML = '';
+      box.classList.toggle('hidden', queuedMessages.length === 0);
+      if (!queuedMessages.length) return;
+
+      const head = document.createElement('div');
+      head.className = 'queued-head';
+      head.innerHTML = `<span class="queued-title">Queued Messages <span class="queued-count">${queuedMessages.length}</span></span><span style="color:var(--text-dim);">Sends after agent finishes</span>`;
+      box.appendChild(head);
+
+      queuedMessages.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'queued-item';
+        const txt = document.createElement('div');
+        txt.className = 'queued-item-text';
+        txt.textContent = item.text;
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'queued-icon-btn';
+        editBtn.title = 'Edit queued message';
+        editBtn.innerHTML = EDIT_ICON_SVG;
+        editBtn.onclick = () => {
+          promptInput.value = item.text;
+          promptInput.dispatchEvent(new Event('input'));
+          queuedMessages = queuedMessages.filter((q) => q.id !== item.id);
+          renderQueuedMessages();
+          updateSendButtonState();
+          promptInput.focus();
+        };
+
+        const boltBtn = document.createElement('button');
+        boltBtn.type = 'button';
+        boltBtn.className = 'queued-icon-btn bolt';
+        boltBtn.title = 'Force execute now';
+        boltBtn.innerHTML = BOLT_ICON_SVG;
+        boltBtn.onclick = async () => {
+          queuedMessages = queuedMessages.filter((q) => q.id !== item.id);
+          renderQueuedMessages();
+          await triggerAction('stop');
+          setTimeout(() => dispatchPromptText(item.text), 450);
+        };
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'queued-icon-btn del';
+        delBtn.title = 'Delete queued message';
+        delBtn.textContent = '×';
+        delBtn.style.fontSize = '1rem';
+        delBtn.onclick = () => {
+          queuedMessages = queuedMessages.filter((q) => q.id !== item.id);
+          renderQueuedMessages();
+        };
+
+        row.append(txt, editBtn, boltBtn, delBtn);
+        box.appendChild(row);
+      });
+    }
+
+    function queuePromptMessage(text) {
+      const trimmed = String(text || '').trim();
+      if (!trimmed) return;
+      queuedMessages.push({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, text: trimmed });
+      renderQueuedMessages();
+      showToast('Added to queue');
+    }
+
+    function flushNextQueuedMessage() {
+      if (isAgentExecuting || isSendingPrompt || queuedMessages.length === 0) return;
+      const next = queuedMessages.shift();
+      renderQueuedMessages();
+      if (next?.text) dispatchPromptText(next.text);
+    }
+
+    let latestIsWorking = false;
+    let lastPendingStop = false;
+    let lastPromptSentAt = 0;
+    let lastNonWorkingAgentText = '';
+    let agentTextAtSend = '';
+
+    function updatePendingActionHighlights(pendingActions) {
+      if (!pendingActions || typeof pendingActions !== 'object') return;
+      hasPendingAccept = Boolean(pendingActions.accept);
+      lastPendingStop = Boolean(pendingActions.stop);
+      ['accept', 'reject', 'run', 'stop'].forEach((act) => {
+        const btn = document.querySelector(`[data-action="${act}"]`);
+        if (btn) btn.classList.toggle('has-pending', Boolean(pendingActions[act]));
+      });
+      const wasExecuting = isAgentExecuting;
+      if (lastPendingStop) {
+        isAgentExecuting = true;
+      } else if (!latestIsWorking && ((lastNonWorkingAgentText && lastNonWorkingAgentText !== agentTextAtSend) || Date.now() - lastPromptSentAt > 10000)) {
+        isAgentExecuting = false;
+      }
+      updateSendButtonState();
+      if (wasExecuting && !isAgentExecuting) {
+        flushNextQueuedMessage();
+      }
+    }
+
     // Chat
     function renderChatMessages(msgs, isAuto = false) {
       const list = msgs || [];
-      const lastAgent = [...list].reverse().find((m) => m.role !== 'user')?.text || '';
-      if (isAuto && pendingReplyAlert && alertToggle.checked && lastAgent && lastAgent !== lastAgentSnapshot) {
-        pendingReplyAlert = false; playCompletionChime();
+      const lastMsg = list[list.length - 1];
+      const isWorkingLatest = Boolean(lastMsg && lastMsg.role !== 'user' && /^Agent working\b/i.test(lastMsg.text || ''));
+      const newestNonWorking = [...list].reverse().find((m) => m.role !== 'user' && !/^Agent working\b/i.test(m.text || ''))?.text || '';
+      latestIsWorking = isWorkingLatest;
+      if (newestNonWorking) lastNonWorkingAgentText = newestNonWorking;
+
+      if (isWorkingLatest) {
+        isAgentExecuting = true;
+        updateSendButtonState();
+      } else if (isAgentExecuting && !lastPendingStop && ((newestNonWorking && newestNonWorking !== agentTextAtSend) || (lastMsg && lastMsg.role !== 'user' && Date.now() - lastPromptSentAt > 10000))) {
+        isAgentExecuting = false;
+        updateSendButtonState();
+        flushNextQueuedMessage();
       }
-      if (lastAgent) lastAgentSnapshot = lastAgent;
+      const sig = list.map((m) => `${m?.role || ''}:${m?.text || ''}`).join('\n---\n');
+      if (hasInitialChatLoad && sig === lastRenderedSignature) return;
+      const wasNearBottom = !hasInitialChatLoad || (chatBox.scrollHeight - chatBox.scrollTop - chatBox.clientHeight < 90);
+      hasInitialChatLoad = true;
+      lastRenderedSignature = sig;
+
       if (!list.length) { chatBox.innerHTML = '<div class="empty-state">No chat messages detected yet.</div>'; return; }
-      chatBox.innerHTML = '';
+      const frag = document.createDocumentFragment();
       list.forEach((item) => {
         const role = item?.role === 'user' ? 'user' : 'agent';
         const div = document.createElement('div'); div.className = `chat-msg ${role}`;
+        const head = document.createElement('div'); head.className = 'chat-msg-head';
         const rEl = document.createElement('div'); rEl.className = 'chat-role'; rEl.textContent = role === 'user' ? 'You' : 'Antigravity';
+        head.appendChild(rEl);
+        if (role === 'agent') {
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'chat-copy-btn';
+          copyBtn.title = 'Copy reply';
+          copyBtn.innerHTML = COPY_ICON_SVG;
+          copyBtn.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(item?.text || '');
+              copyBtn.innerHTML = CHECK_ICON_SVG;
+              showToast('Copied reply');
+              setTimeout(() => { copyBtn.innerHTML = COPY_ICON_SVG; }, 1400);
+            } catch { }
+          };
+          head.appendChild(copyBtn);
+        }
         const bEl = document.createElement('div');
         if (item?.html) { bEl.className = 'chat-bubble'; bEl.innerHTML = item.html; enhanceCodeBlocks(bEl); }
         else { bEl.style.whiteSpace = 'pre-wrap'; bEl.textContent = item?.text || String(item); }
-        div.append(rEl, bEl); chatBox.appendChild(div);
+        div.append(head, bEl); frag.appendChild(div);
       });
-      chatBox.scrollTop = chatBox.scrollHeight;
+      chatBox.innerHTML = '';
+      chatBox.appendChild(frag);
+      if (wasNearBottom) chatBox.scrollTop = chatBox.scrollHeight;
     }
 
     async function refreshChat(silent = false) {
       if (silent && autoRefreshPaused) return;
-      if (!silent) setButtonLoading(refreshChatBtn, true, '...', 'Refresh');
+      if (!silent) { refreshChatBtn.disabled = true; refreshChatBtn.style.opacity = '0.55'; }
       try {
         const data = await apiFetch(withWindowQuery('/api/chat-messages'));
-        if (!data.skipped) renderChatMessages(data.messages || [], silent);
+        if (!data.skipped) {
+          renderChatMessages(data.messages || [], silent);
+          updatePendingActionHighlights(data.pendingActions);
+        }
       } catch (err) { if (!silent) showToast(err.message, true); }
-      finally { if (!silent) setButtonLoading(refreshChatBtn, false, '...', 'Refresh'); }
+      finally { if (!silent) { refreshChatBtn.disabled = false; refreshChatBtn.style.opacity = ''; } }
+    }
+
+    async function dispatchPromptText(promptText) {
+      isSendingPrompt = true;
+      agentTextAtSend = lastNonWorkingAgentText;
+      updateSendButtonState();
+      try {
+        await apiFetch('/api/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: promptText, windowTitle: activeWindowTitle || undefined }) });
+        isAgentExecuting = true;
+        lastPromptSentAt = Date.now();
+        showToast('Sent to Antigravity');
+        setTimeout(() => refreshChat(true), 900);
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        isSendingPrompt = false;
+        updateSendButtonState();
+      }
     }
 
     async function sendPrompt() {
       const prompt = promptInput.value;
-      if (!prompt.trim()) { showToast('Enter a prompt first.', true); promptInput.focus(); return; }
-      if (isListening) { isListening = false; micBtn.classList.remove('mic-recording'); try { recognition?.stop(); } catch {} }
-      setButtonLoading(sendBtn, true, 'Sending...', 'Send');
-      try {
-        await apiFetch('/api/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, windowTitle: activeWindowTitle || undefined }) });
+      if (isAgentExecuting && !prompt.trim() && pendingAttachments.length === 0) {
+        await triggerAction('stop');
+        isAgentExecuting = false;
+        updateSendButtonState();
+        return;
+      }
+      if (isAgentExecuting && prompt.trim() && pendingAttachments.length === 0) {
+        if (isListening) { isListening = false; micBtn.classList.remove('mic-recording'); try { recognition?.stop(); } catch { } }
         promptInput.value = ''; promptInput.style.height = 'auto';
-        pendingReplyAlert = true;
-        showToast('Prompt sent');
+        queuePromptMessage(prompt);
+        updateSendButtonState();
+        return;
+      }
+      if (!prompt.trim() && pendingAttachments.length === 0) { showToast('Enter a prompt or attach a file first.', true); promptInput.focus(); return; }
+      if (isListening) { isListening = false; micBtn.classList.remove('mic-recording'); try { recognition?.stop(); } catch { } }
+      isSendingPrompt = true;
+      updateSendButtonState();
+      try {
+        if (pendingAttachments.length > 0) {
+          for (const att of pendingAttachments) {
+            const dataBase64 = await new Promise((res, rej) => {
+              const r = new FileReader(); r.onload = () => res(String(r.result || '')); r.onerror = () => rej(new Error(`Failed to read ${att.name}`)); r.readAsDataURL(att.file);
+            });
+            await apiFetch('/api/chat-upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: att.name, mimeType: att.mimeType, dataBase64, windowTitle: activeWindowTitle || undefined }) });
+            if (att.previewUrl) URL.revokeObjectURL(att.previewUrl);
+          }
+          pendingAttachments = [];
+          renderAttachPreview();
+        }
+        if (prompt.trim()) {
+          agentTextAtSend = lastNonWorkingAgentText;
+          await apiFetch('/api/prompt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, windowTitle: activeWindowTitle || undefined }) });
+          promptInput.value = ''; promptInput.style.height = 'auto';
+          isAgentExecuting = true;
+          lastPromptSentAt = Date.now();
+        }
+        showToast('Sent to Antigravity');
         setTimeout(() => refreshChat(true), 900);
-      } catch (err) { showToast(err.message, true); } finally { setButtonLoading(sendBtn, false, 'Sending...', 'Send'); }
+      } catch (err) { showToast(err.message, true); } finally { isSendingPrompt = false; updateSendButtonState(); }
     }
 
     async function triggerAction(action) {
@@ -1686,7 +2680,7 @@
     // Screen
     let isZoomed = false;
     zoomScreenBtn.onclick = () => { isZoomed = !isZoomed; screenFrame.classList.toggle('zoomed', isZoomed); zoomScreenBtn.textContent = isZoomed ? '2x' : '1x'; };
-    fullscreenScreenBtn.onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await screenCard.requestFullscreen?.(); } catch {} };
+    fullscreenScreenBtn.onclick = async () => { try { document.fullscreenElement ? await document.exitFullscreen() : await screenCard.requestFullscreen?.(); } catch { } };
 
     async function refreshScreenshot(silent = false) {
       if (silent && autoRefreshPaused) return;
@@ -1727,7 +2721,16 @@
       } catch (err) { showToast(err.message, true); }
     }
 
-    // Terminal
+    // Terminal + History
+    const termHistory = [];
+    let termHistoryIdx = 0;
+    $('termPrevBtn').onclick = () => {
+      if (termHistoryIdx > 0) { termHistoryIdx--; termCmdInput.value = termHistory[termHistoryIdx]; }
+    };
+    $('termNextBtn').onclick = () => {
+      if (termHistoryIdx < termHistory.length - 1) { termHistoryIdx++; termCmdInput.value = termHistory[termHistoryIdx]; }
+      else { termHistoryIdx = termHistory.length; termCmdInput.value = ''; }
+    };
     copyTermBtn.onclick = async () => {
       try { await navigator.clipboard.writeText(termOutput.textContent); showToast('Copied output'); } catch { showToast('Copy failed', true); }
     };
@@ -1737,11 +2740,14 @@
       const project = getSelectedProject();
       const command = (cmdOverride ?? termCmdInput.value).trim();
       if (!command) { showToast('Enter a command.', true); return; }
-      termCmdInput.value = command;
-      setButtonLoading(runCmdBtn, true, '...', 'Run');
+      if (!termHistory.includes(command)) termHistory.push(command);
+      termHistoryIdx = termHistory.length;
+      termCmdInput.value = '';
+      runCmdBtn.disabled = true;
+      runCmdBtn.innerHTML = '<span class="spinner"></span>';
       termOutput.textContent = `$ ${command}\nRunning in ${project}...`;
       try {
-        const res = await fetch(apiUrl('/api/terminal'), { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': getApiKey() }, body: JSON.stringify({ project, command }) });
+        const res = await fetch(apiUrl('/api/terminal'), { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getApiKey()}`, 'x-api-key': getApiKey() }, body: JSON.stringify({ project, command }) });
         const data = await parseJsonResponse(res);
         const parts = [`$ ${command} (exit ${data.exitCode ?? '?'})`];
         if (data.stdout) parts.push(data.stdout.trimEnd());
@@ -1750,52 +2756,44 @@
         termOutput.textContent = parts.join('\n\n');
         if (termAutoScroll.checked) termOutput.scrollTop = termOutput.scrollHeight;
       } catch (err) { termOutput.textContent = `$ ${command}\n[error] ${err.message}`; }
-      finally { setButtonLoading(runCmdBtn, false, '...', 'Run'); }
+      finally { runCmdBtn.disabled = false; runCmdBtn.innerHTML = SEND_ARROW_SVG; }
     }
 
-    // Files
-    const FOLDER_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent);flex-shrink:0"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
-    const FILE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-muted);flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
-
-    async function loadFiles(subpath = currentSubpath) {
+    // Git Terminal
+    $('clearGitTermBtn').onclick = () => { $('gitTermOutput').textContent = '$ Ready for git commands.'; };
+    async function runGitTerminalCommand(cmdOverride = null) {
       const project = getSelectedProject();
-      currentSubpath = subpath;
-      filesBreadcrumb.textContent = `/${currentSubpath}`;
-      fileList.innerHTML = '<div style="padding:12px;display:flex;flex-direction:column;gap:8px;"><div class="skeleton"></div><div class="skeleton" style="width:75%"></div></div>';
+      const command = (cmdOverride ?? $('gitCmdInput').value).trim();
+      if (!command) { showToast('Enter a git command.', true); return; }
+      $('gitCmdInput').value = '';
+      $('gitTermOutput').textContent = `$ ${command}\nRunning...`;
       try {
-        const data = await apiFetch(`/api/files?${new URLSearchParams({ project, subpath: currentSubpath })}`);
-        const entries = data.entries || data.items || [];
-        if (!entries.length) { fileList.innerHTML = '<div class="empty-state">Empty folder.</div>'; return; }
-        fileList.innerHTML = '';
-        entries.forEach((entry) => {
-          const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'file-item';
-          const size = entry.type === 'file' && entry.size !== null ? `${(entry.size / 1024).toFixed(1)} KB` : '';
-          btn.innerHTML = `<span class="file-left">${entry.type === 'dir' ? FOLDER_SVG : FILE_SVG}<span>${entry.name}</span></span><span class="mono" style="font-size:0.72rem;color:var(--text-dim);flex-shrink:0;">${size}</span>`;
-          btn.onclick = () => entry.type === 'dir' ? loadFiles(entry.path) : openFile(entry.path);
-          fileList.appendChild(btn);
+        const data = await apiFetch('/api/terminal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project, command }),
         });
-      } catch (err) { showToast(err.message, true); fileList.innerHTML = '<div class="empty-state">Failed to load files.</div>'; }
+        const parts = [`$ ${command} (exit ${data.exitCode ?? 0})`];
+        if (data.stdout) parts.push(data.stdout.trimEnd());
+        if (data.stderr) parts.push(`[stderr]\n${data.stderr.trimEnd()}`);
+        $('gitTermOutput').textContent = parts.join('\n\n');
+        loadGitStatus();
+      } catch (err) { $('gitTermOutput').textContent = `$ ${command}\n[error] ${err.message}`; }
     }
+    document.querySelectorAll('[data-git-cmd]').forEach((b) => { b.onclick = () => runGitTerminalCommand(b.dataset.gitCmd); });
+    document.querySelectorAll('[data-git-prefill]').forEach((b) => {
+      b.onclick = () => {
+        const inp = $('gitCmdInput');
+        inp.value = b.dataset.gitPrefill || '';
+        inp.focus();
+        const qIdx = inp.value.lastIndexOf('"');
+        if (qIdx > 0) inp.setSelectionRange(qIdx, qIdx);
+      };
+    });
+    $('runGitCmdBtn').onclick = () => runGitTerminalCommand();
+    $('gitCmdInput').onkeydown = (e) => { if (e.key === 'Enter') runGitTerminalCommand(); };
 
-    async function openFile(filePath) {
-      try {
-        const data = await apiFetch(`/api/file?${new URLSearchParams({ project: getSelectedProject(), file: filePath })}`);
-        currentOpenFile = filePath;
-        editingFileName.textContent = filePath;
-        fileEditor.value = data.content;
-        editorCard.classList.remove('hidden');
-        editorCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } catch (err) { showToast(err.message, true); }
-    }
-
-    async function saveCurrentFile() {
-      if (!currentOpenFile) return;
-      setButtonLoading(saveFileBtn, true, 'Saving...', 'Save File');
-      try {
-        const data = await apiFetch('/api/file', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: getSelectedProject(), file: currentOpenFile, content: fileEditor.value }) });
-        showToast(data.message || 'File saved');
-      } catch (err) { showToast(err.message, true); } finally { setButtonLoading(saveFileBtn, false, 'Saving...', 'Save File'); }
-    }
+    const FOLDER_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent);flex-shrink:0"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
 
     // Git
     function renderDiff(diffText) {
@@ -1822,6 +2820,7 @@
     async function loadGitStatus() {
       try {
         const data = await apiFetch(`/api/git/status?project=${encodeURIComponent(getSelectedProject() || '.')}`);
+        lastGitFilesCount = data.isGitRepo ? (data.files?.length || 0) : 0;
         if (!data.isGitRepo) { gitBranchLabel.textContent = 'Not a git repo'; gitFileList.innerHTML = '<div class="empty-state">Not a git repository.</div>'; gitDiffBox.classList.add('hidden'); return; }
         gitBranchLabel.textContent = data.branch || 'HEAD';
         gitFileList.innerHTML = '';
@@ -1843,8 +2842,8 @@
         const ok = await openDialog({ title: 'Commit & Push', message: `Push changes with message "${message}" to remote?`, confirmLabel: 'Commit & Push' });
         if (!ok) return;
       }
-      const btn = push ? gitCommitPushBtn : gitCommitBtn;
-      const idle = push ? 'Commit & Push' : 'Commit';
+      const btn = gitCommitBtn;
+      const idle = '↑ Commit';
       setButtonLoading(btn, true, push ? 'Pushing...' : 'Committing...', idle);
       try {
         const data = await apiFetch('/api/git/commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: getSelectedProject() || '.', message, push }) });
@@ -1855,21 +2854,23 @@
       } catch (err) { showToast(err.message, true); } finally { setButtonLoading(btn, false, push ? 'Pushing...' : 'Committing...', idle); }
     }
 
-    // Browse Modal
+    // Browse Modal (uses /api/fs/list with git badges)
     let curBrowseDir = '', curBrowseParent = null, curBrowseHome = '';
     async function loadBrowseDir(dir = '') {
       try {
-        const data = await apiFetch(`/api/browse${dir ? `?dir=${encodeURIComponent(dir)}` : ''}`);
-        curBrowseDir = data.currentDir || ''; curBrowseParent = data.parentDir || null; curBrowseHome = data.homeDir || '';
-        $('browseCurrentPath').textContent = curBrowseDir;
-        $('browseUpBtn').disabled = !curBrowseParent;
+        const data = await apiFetch(`/api/fs/list${dir ? `?path=${encodeURIComponent(dir)}` : ''}`);
+        curBrowseDir = data.currentDir || ''; curBrowseParent = data.parentDir ?? null; curBrowseHome = data.homeDir || '';
+        $('browseCurrentPath').textContent = curBrowseDir || 'Drives';
+        $('browseUpBtn').disabled = curBrowseParent === null;
         const drivesEl = $('browseDrives'); drivesEl.innerHTML = '';
         (data.drives || []).forEach((d) => { const p = document.createElement('button'); p.type = 'button'; p.className = 'chip'; p.textContent = d; p.onclick = () => loadBrowseDir(d); drivesEl.appendChild(p); });
         const listEl = $('browseFolderList'); listEl.innerHTML = '';
-        if (!data.folders?.length) { listEl.innerHTML = '<div class="empty-state">No subfolders.</div>'; return; }
-        data.folders.forEach((f) => {
+        const dirs = (data.entries || []).filter((e) => e.type === 'dir' || e.type === 'drive');
+        if (!dirs.length) { listEl.innerHTML = '<div class="empty-state">No subfolders.</div>'; return; }
+        dirs.forEach((f) => {
           const b = document.createElement('button'); b.type = 'button'; b.className = 'file-item';
-          b.innerHTML = `<span class="file-left">${FOLDER_SVG}<span>${f.name}</span></span>`;
+          const gitBadge = f.isGitRepo ? '<span class="git-badge A" style="margin-left:6px;">git</span>' : '';
+          b.innerHTML = `<span class="file-left">${FOLDER_SVG}<span>${f.name}</span>${gitBadge}</span>`;
           b.onclick = () => loadBrowseDir(f.path); listEl.appendChild(b);
         });
       } catch (err) { showToast(err.message, true); }
@@ -1881,8 +2882,9 @@
         const target = btn.dataset.tab;
         document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b === btn));
         document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${target}`));
-        if (target === 'files') loadFiles(currentSubpath);
         if (target === 'git') loadGitStatus();
+        if (target === 'screen' && !currentScreenshotUrl) refreshScreenshot(true);
+        if (target === 'system') loadSystemHealth();
       });
     });
 
@@ -1896,8 +2898,7 @@
     settingsToggleBtn.onclick = () => apiKeyDrawer.classList.toggle('hidden');
     toggleKeyBtn.onclick = () => { const h = apiKeyInput.type === 'password'; apiKeyInput.type = h ? 'text' : 'password'; toggleKeyBtn.textContent = h ? 'Hide' : 'Show'; };
     statusBadge.onclick = () => { checkHealth(); loadUnifiedProjects(); loadModels(); if (!wsSocket) connectWebSocket(); };
-    refreshProjectsBtn.onclick = () => loadUnifiedProjects();
-    projectSelect.onchange = handleProjectSelectionChange;
+    folderBarBtn.onclick = () => { $('browseModal').classList.remove('hidden'); loadBrowseDir(curBrowseDir || activeProjectsDirPath); };
     closeWindowBtn.onclick = async () => {
       if (!activeWindowTitle) return;
       const ok = await openDialog({ title: 'Close Window', message: `Close Antigravity window "${activeWindowTitle}"?`, confirmLabel: 'Close Window', danger: true });
@@ -1906,12 +2907,17 @@
         await apiFetch('/api/windows/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ windowTitle: activeWindowTitle }) });
         showToast(`Closed ${activeWindowTitle}`);
         await loadUnifiedProjects();
-        await syncActiveProjectUI(projectSelect.options[projectSelect.selectedIndex]?.dataset?.folderName || '.');
+        await syncActiveProjectUI(folderBarPath.textContent || '.');
       } catch (err) { showToast(err.message, true); }
     };
 
     refreshChatBtn.onclick = () => refreshChat(false);
-    autoChatToggle.onchange = () => { clearInterval(chatInterval); if (autoChatToggle.checked) { refreshChat(true); chatInterval = setInterval(() => refreshChat(true), 3000); } };
+    autoChatBtn.onclick = () => {
+      autoChatEnabled = !autoChatEnabled;
+      autoChatBtn.classList.toggle('active', autoChatEnabled);
+      clearInterval(chatInterval);
+      if (autoChatEnabled) { refreshChat(true); chatInterval = setInterval(() => refreshChat(true), 3000); }
+    };
     document.querySelectorAll('[data-action]').forEach((b) => { b.onclick = () => triggerAction(b.dataset.action); });
     sendBtn.onclick = sendPrompt;
     refreshScreenBtn.onclick = () => refreshScreenshot(false);
@@ -1921,41 +2927,116 @@
     document.querySelectorAll('[data-cmd]').forEach((b) => { b.onclick = () => runTerminalCommand(b.dataset.cmd); });
     runCmdBtn.onclick = () => runTerminalCommand();
     termCmdInput.onkeydown = (e) => { if (e.key === 'Enter') runTerminalCommand(); };
-    filesUpBtn.onclick = () => { if (!currentSubpath) return; const p = currentSubpath.split('/').filter(Boolean); p.pop(); loadFiles(p.join('/')); };
-    refreshFilesBtn.onclick = () => loadFiles(currentSubpath);
-    saveFileBtn.onclick = saveCurrentFile;
     refreshGitBtn.onclick = loadGitStatus;
-    gitCommitBtn.onclick = () => doGitCommit(false);
-    gitCommitPushBtn.onclick = () => doGitCommit(true);
+    $('gitFullDiffBtn').onclick = () => loadGitDiff('');
+    gitCommitBtn.onclick = () => doGitCommit(Boolean($('gitPushCheck').checked));
 
-    $('browsePcBtn').onclick = () => { $('browseModal').classList.remove('hidden'); loadBrowseDir(curBrowseDir); };
     $('closeBrowseBtn').onclick = () => $('browseModal').classList.add('hidden');
     $('browseHomeBtn').onclick = () => loadBrowseDir(curBrowseHome);
     $('browseUpBtn').onclick = () => { if (curBrowseParent) loadBrowseDir(curBrowseParent); };
-    $('openThisFolderBtn').onclick = async () => {
-      if (!curBrowseDir) return;
-      const folderName = curBrowseDir.split(/[\\/]/).filter(Boolean).pop() || curBrowseDir;
+    let pendingSwitchTargetDir = '';
+    async function executeFolderSwitch(targetDir, resolution = null) {
+      if (!targetDir) return;
+      const folderName = targetDir.split(/[\\/]/).filter(Boolean).pop() || targetDir;
       setButtonLoading($('openThisFolderBtn'), true, 'Opening...', 'Open This Folder');
       try {
-        await apiFetch('/api/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folderPath: curBrowseDir }) });
+        if (resolution === 'save_accept') {
+          await apiFetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'accept', windowTitle: activeWindowTitle || undefined }) }).catch(() => { });
+          await apiFetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save', windowTitle: activeWindowTitle || undefined }) }).catch(() => { });
+          await new Promise((r) => setTimeout(r, 350));
+        } else if (resolution === 'dont_save') {
+          await apiFetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'reject', windowTitle: activeWindowTitle || undefined }) }).catch(() => { });
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        await apiFetch('/api/projects/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: targetDir }) });
         $('browseModal').classList.add('hidden');
+        $('folderSwitchModal').classList.add('hidden');
         localStorage.setItem(STORAGE_PROJECT, '.');
         await waitForWindow(folderName, 8000);
         await loadUnifiedProjects(folderName);
         showToast(`Switched to ${folderName}`);
         await syncActiveProjectUI(folderName);
       } catch (err) { showToast(err.message, true); } finally { setButtonLoading($('openThisFolderBtn'), false, 'Opening...', 'Open This Folder'); }
-    };
+    }
 
-    // System Health
+    $('openThisFolderBtn').onclick = async () => {
+      if (!curBrowseDir) return;
+      const isDifferent = activeProjectsDirPath && curBrowseDir.toLowerCase() !== activeProjectsDirPath.toLowerCase();
+      if (isDifferent && (hasPendingAccept || lastGitFilesCount > 0)) {
+        pendingSwitchTargetDir = curBrowseDir;
+        const countLabel = lastGitFilesCount > 0 ? `${lastGitFilesCount} modified file(s)` : 'unaccepted changes';
+        $('folderSwitchMessage').textContent = `The current project has ${countLabel}. Save or reject changes before switching to:\n${curBrowseDir}`;
+        $('folderSwitchModal').classList.remove('hidden');
+        return;
+      }
+      await executeFolderSwitch(curBrowseDir, null);
+    };
+    $('folderSwitchCancelBtn').onclick = () => { pendingSwitchTargetDir = ''; $('folderSwitchModal').classList.add('hidden'); };
+    $('folderSwitchSaveBtn').onclick = async () => { const d = pendingSwitchTargetDir; pendingSwitchTargetDir = ''; await executeFolderSwitch(d, 'save_accept'); };
+    $('folderSwitchDontSaveBtn').onclick = async () => { const d = pendingSwitchTargetDir; pendingSwitchTargetDir = ''; await executeFolderSwitch(d, 'dont_save'); };
+
+    // System Health & Power Controls
     async function loadSystemHealth() {
       if (!getApiKey()) return;
       try {
         const d = await apiFetch('/api/system');
         systemHealthPill.textContent = `CPU ${d.cpuPercent}% · RAM ${d.ramPercent}%`;
         systemHealthPill.classList.remove('hidden');
-      } catch {}
+        if ($('sysCpuLabel')) $('sysCpuLabel').textContent = `${d.cpuPercent}%`;
+        if ($('sysRamLabel')) $('sysRamLabel').textContent = `${d.ramPercent}% (${d.ramUsedGb}/${d.ramTotalGb} GB)`;
+        if ($('sysUptimeLabel')) {
+          const hrs = Math.floor((d.uptimeSec || 0) / 3600);
+          const mins = Math.floor(((d.uptimeSec || 0) % 3600) / 60);
+          $('sysUptimeLabel').textContent = `${hrs}h ${mins}m`;
+        }
+      } catch { }
     }
+
+    async function triggerSystemPower(action) {
+      try {
+        const d = await apiFetch('/api/system/power', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action }),
+        });
+        $('sysPowerOutput').classList.remove('hidden');
+        $('sysPowerOutputText').textContent = d.message || `Executed ${action}.`;
+        showToast(d.message || `Executed ${action}`);
+      } catch (err) {
+        $('sysPowerOutput').classList.remove('hidden');
+        $('sysPowerOutputText').textContent = `[error] ${err.message}`;
+        showToast(err.message, true);
+      }
+    }
+
+    $('refreshSysBtn').onclick = loadSystemHealth;
+    $('sysRestartBtn').onclick = () => triggerSystemPower('restart');
+    $('sysStopBtn').onclick = async () => {
+      const ok = await openDialog({
+        title: 'Stop Server?',
+        message: 'This will stop the Antigravity Remote server until started again on your PC.',
+        confirmLabel: 'Stop Server',
+        danger: true,
+      });
+      if (ok) triggerSystemPower('stop');
+    };
+    $('sysShutdownBtn').onclick = async () => {
+      const step1 = await openDialog({
+        title: 'Shutdown Host PC?',
+        message: 'This will power off your computer immediately. Unsaved work may be lost.',
+        confirmLabel: 'Continue',
+        danger: true,
+      });
+      if (!step1) return;
+      const step2 = await openDialog({
+        title: 'Final Confirmation',
+        message: 'Are you sure you want to shut down your PC right now?',
+        confirmLabel: 'Yes, Shutdown Now',
+        danger: true,
+      });
+      if (step2) triggerSystemPower('shutdown');
+    };
+
     loadSystemHealth();
     setInterval(loadSystemHealth, 5000);
 
@@ -1985,8 +3066,9 @@
             if (msg.type === 'chat_update' && Array.isArray(msg.messages)) {
               if ((msg.windowTitle ?? '') !== (activeWindowTitle || '')) return;
               renderChatMessages(msg.messages, true);
+              updatePendingActionHighlights(msg.pendingActions);
             }
-          } catch {}
+          } catch { }
         };
         wsSocket.onclose = (ev) => {
           wsSocket = null;
@@ -2005,4 +3087,5 @@
     connectWebSocket();
   </script>
 </body>
+
 </html>

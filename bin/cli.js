@@ -23,12 +23,264 @@ import { ensureIdeRunning } from '../src/launcher.js';
 import { isProjectFolder } from '../src/projects.js';
 import { startKeepAwake } from '../src/keepAwake.js';
 import { needsWindowsFirewallFix, fixWindowsFirewall } from '../src/network.js';
+import {
+  ensureIdentityConfig,
+  saveConfigFields,
+  buildMobilePairingPayload,
+  publishEndpointsToNostr,
+} from '../src/signaling.js';
+import {
+  startDaemon,
+  stopDaemon,
+  stopMainServerOnly,
+  restartDaemon,
+  statusDaemon,
+  logsDaemon,
+  readDaemonStatus,
+  isDaemonRunning,
+  isMainServerRunning,
+  startMainServerDaemon,
+  writeServerPid,
+  clearServerPid,
+  DEFAULT_DAEMON_PORT,
+  DEFAULT_SERVER_PORT,
+} from '../src/daemon.js';
+import {
+  enableAutostart,
+  disableAutostart,
+  statusAutostart,
+  ensureAutostartOnFirstRun,
+} from '../src/autostart.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const pkg = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')
 );
+
+async function waitForDaemonEndpoints({ expectTunnel = false, expectFunnel = false, startedAtMs = 0, timeoutMs = 15000 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const status = readDaemonStatus();
+    const updatedMs = status?.updatedAt ? Date.parse(status.updatedAt) : 0;
+    if (status && updatedMs >= startedAtMs - 1000) {
+      if (expectTunnel && status.tunnelUrl) return status;
+      if (expectFunnel && typeof status.tailscaleUrl === 'string' && status.tailscaleUrl.startsWith('https://')) return status;
+      if (!expectTunnel && !expectFunnel) return status;
+    }
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  return readDaemonStatus();
+}
+
+function resolveDirectWebUrl(status, fallbackUrl = null) {
+  const funnelCandidate =
+    typeof status?.tailscaleUrl === 'string' && status.tailscaleUrl.startsWith('https://')
+      ? status.tailscaleUrl
+      : null;
+  const rawBase =
+    funnelCandidate ||
+    status?.tunnelUrl ||
+    fallbackUrl ||
+    status?.tailscaleUrl ||
+    status?.localUrl ||
+    '';
+  return rawBase ? rawBase.replace(/\/+$/, '') : '';
+}
+
+function printDualQrCodes({
+  identity,
+  directBaseUrl = '',
+  endpoints = {},
+  showAppQr = true,
+  showWebQr = true,
+  label = 'Web Browser URL',
+}) {
+  const cleanBase = directBaseUrl ? directBaseUrl.replace(/\/+$/, '') : '';
+  const directPairingUrl = cleanBase ? `${cleanBase}/?key=${encodeURIComponent(identity.apiKey)}` : '';
+
+  if (showAppQr) {
+    const mobilePayload = buildMobilePairingPayload({
+      pairId: identity.pairId,
+      sharedSecret: identity.sharedSecret,
+      nostrPrivKey: identity.nostrPrivKey,
+      apiKey: identity.apiKey,
+      tunnelUrl: endpoints.tunnelUrl || null,
+      funnelUrl: endpoints.funnelUrl || null,
+      localUrl: endpoints.localUrl || null,
+      tailscaleUrl: endpoints.tailscaleUrl || null,
+    });
+    console.log('\n\x1b[36m[QR 1] Mobile App Pairing QR (E2EE Nostr Always-On):\x1b[0m');
+    console.log('  Scan with Antigravity Remote Android app (survives reboots & URL rotations).');
+    console.log('  Download APK: https://github.com/MD-ELIUS/antigravity-remote-android/releases/latest/download/antigravity-remote-android.apk');
+    qrcode.generate(mobilePayload, { small: true });
+    console.log(`  Pair ID: ${identity.pairId.slice(0, 12)}...`);
+  }
+
+  if (showWebQr && directPairingUrl) {
+    console.log('\n\x1b[32m[QR 2] Web Browser Direct QR (No App Needed):\x1b[0m');
+    console.log('  Scan with phone camera to open the Web UI immediately in any browser.');
+    qrcode.generate(directPairingUrl, { small: true });
+    console.log(`  ${label}: ${directPairingUrl}`);
+  } else if (showWebQr && !directPairingUrl) {
+    console.log('\n\x1b[33m[QR 2] Web Browser Direct QR unavailable (no active URL yet).\x1b[0m');
+  }
+  console.log('');
+}
+
+function printSecurityAndStopInstructions({ isForeground = false } = {}) {
+  const RED_BOLD = '\x1b[1;31m';
+  const YELLOW = '\x1b[33m';
+  const CYAN = '\x1b[36m';
+  const RESET = '\x1b[0m';
+  const mainStopLine = isForeground
+    ? `${YELLOW}  • Stop Main Server (Port 4001) only: ${CYAN}Ctrl+C${YELLOW} or ${CYAN}ag-remote stop${YELLOW} (keeps Daemon 4000 & Direct Terminal alive)${RESET}\n`
+    : `${YELLOW}  • Stop Main Server (Port 4001) only: ${CYAN}ag-remote stop${YELLOW} (keeps Daemon 4000 & Direct Terminal alive)${RESET}\n`;
+  console.log(
+    `${RED_BOLD}[SECURITY WARNING]${RESET} ${YELLOW}NEVER share this QR code, Pairing URL, or API Key (or screenshots of them).${RESET}\n` +
+    `${YELLOW}Anyone with the link can control your Antigravity IDE, files, and terminal while the servers are running.${RESET}\n` +
+    mainStopLine +
+    `${YELLOW}  • Stop BOTH Main Server & Daemon (Port 4000): ${CYAN}ag-remote stop --all${YELLOW} (revokes all access & closes tunnels)${RESET}\n` +
+    `${CYAN}Contact & Support: mdelius.nfs@gmail.com${RESET}\n`
+  );
+}
+
+function printDaemonEndpointsAndQr(identity, status = readDaemonStatus(), extraArgs = []) {
+  if (status) {
+    console.log('');
+    if (status.localUrl) console.log(`Local LAN URL:       ${status.localUrl}`);
+    if (status.tailscaleUrl) console.log(`Tailscale URL:       ${status.tailscaleUrl}`);
+    if (status.tunnelUrl) console.log(`Cloudflare Tunnel:   ${status.tunnelUrl}`);
+    const nostrText = status.nostrPublished
+      ? `\x1b[32mPublished (${status.nostrPublishedCount || 1} relays)\x1b[0m`
+      : '\x1b[33mPending / Offline\x1b[0m';
+    console.log(`Nostr E2EE Signal:   ${nostrText}`);
+  }
+
+  const hasAppFlag = extraArgs.includes('--app-qr');
+  const hasWebFlag = extraArgs.includes('--web-qr');
+  const showAppQr = !hasWebFlag || hasAppFlag;
+  const showWebQr = !hasAppFlag || hasWebFlag;
+
+  const funnelUrl =
+    typeof status?.tailscaleUrl === 'string' && status.tailscaleUrl.startsWith('https://')
+      ? status.tailscaleUrl
+      : null;
+
+  printDualQrCodes({
+    identity,
+    directBaseUrl: resolveDirectWebUrl(status),
+    endpoints: {
+      tunnelUrl: status?.tunnelUrl || null,
+      funnelUrl,
+      localUrl: status?.localUrl || null,
+      tailscaleUrl: status?.tailscaleUrl || null,
+    },
+    showAppQr,
+    showWebQr,
+  });
+  printSecurityAndStopInstructions({ isForeground: false });
+}
+
+const DIRECT_MODE_SUBCMDS = new Set([
+  'tunnel',
+  'funnel',
+  'named-tunnel',
+  'lan',
+  'tailscale-ip',
+  'tailscale',
+]);
+const rawSubcmd = process.argv[2];
+const isDirectModeSubcmd = DIRECT_MODE_SUBCMDS.has(rawSubcmd);
+const subcmd = isDirectModeSubcmd ? 'start' : rawSubcmd;
+
+if (
+  subcmd === 'start' ||
+  subcmd === 'stop' ||
+  subcmd === 'restart' ||
+  subcmd === 'status' ||
+  subcmd === 'logs' ||
+  subcmd === 'qr' ||
+  subcmd === 'autostart'
+) {
+  const extraArgs = isDirectModeSubcmd
+    ? [`--${rawSubcmd}`, ...process.argv.slice(3)]
+    : process.argv.slice(3);
+  const daemonEntry = path.resolve(__dirname, '../src/daemon.js');
+  if (subcmd === 'start') {
+    const daemonOnly = extraArgs.includes('--daemon-only');
+    const skipAutostart = extraArgs.includes('--no-autostart');
+    const remainingFlags = extraArgs.filter(
+      (arg) => arg !== '-d' && arg !== '--daemon' && arg !== '--daemon-only' && arg !== '--no-autostart'
+    );
+    const hasExplicitMode = remainingFlags.some((f) =>
+      ['--tunnel', '--funnel', '--named-tunnel', '--tunnel-token', '--lan', '--local', '--tailscale-ip', '--tailscale'].includes(f)
+    );
+    if (!hasExplicitMode) {
+      remainingFlags.push('--tunnel');
+    }
+
+    const tunnelFlag = remainingFlags.includes('--funnel') ? '--funnel' : '--tunnel';
+    await ensureAutostartOnFirstRun({ skip: skipAutostart, tunnelFlag });
+
+    const daemonFlags = ['--port', String(DEFAULT_DAEMON_PORT), '--server-port', String(DEFAULT_SERVER_PORT)];
+    if (remainingFlags.includes('--tunnel')) daemonFlags.push('--tunnel');
+    else if (remainingFlags.includes('--funnel')) daemonFlags.push('--funnel');
+
+    const startedAtMs = Date.now();
+    await startDaemon(daemonEntry, daemonFlags);
+    console.log('Antigravity Remote daemon (port 4000) started in background.');
+
+    if (!daemonOnly) {
+      await startMainServerDaemon(__filename, remainingFlags);
+      console.log('Antigravity Main Server (port 4001) & IDE launcher started in background.');
+    }
+
+    const expectTunnel = remainingFlags.includes('--tunnel');
+    const expectFunnel = remainingFlags.includes('--funnel');
+    if (expectTunnel || expectFunnel) {
+      console.log('Waiting for tunnel & E2EE Nostr broadcast...');
+    }
+    const status = await waitForDaemonEndpoints({
+      expectTunnel,
+      expectFunnel,
+      startedAtMs,
+      timeoutMs: expectTunnel || expectFunnel ? 18000 : 4000,
+    });
+    const id = ensureIdentityConfig();
+    printDaemonEndpointsAndQr(id, status, extraArgs);
+  } else if (subcmd === 'stop') {
+    if (extraArgs.includes('--all')) {
+      await stopDaemon({ includeMainServer: true });
+    } else {
+      await stopMainServerOnly();
+    }
+  } else if (subcmd === 'restart') {
+    await restartDaemon(daemonEntry, extraArgs);
+  } else if (subcmd === 'status') {
+    statusDaemon();
+    const id = ensureIdentityConfig();
+    printDaemonEndpointsAndQr(id, readDaemonStatus(), extraArgs);
+  } else if (subcmd === 'qr') {
+    const id = ensureIdentityConfig();
+    printDaemonEndpointsAndQr(id, readDaemonStatus(), extraArgs);
+  } else if (subcmd === 'logs') {
+    logsDaemon();
+  } else if (subcmd === 'autostart') {
+    const action = (extraArgs[0] || 'on').toLowerCase();
+    if (action === 'on' || action === 'enable') {
+      await enableAutostart();
+    } else if (action === 'off' || action === 'disable' || action === '--remove' || action === 'remove') {
+      await disableAutostart();
+    } else if (action === 'status') {
+      await statusAutostart();
+    } else {
+      console.error('Usage: ag-remote autostart [on|off|--remove|status]');
+      process.exit(1);
+    }
+  }
+  process.exit(0);
+}
 
 function isTailscaleIp(ip) {
   const parts = String(ip || '').split('.').map(Number);
@@ -106,6 +358,9 @@ function printSummaryBox({
     `CDP Endpoint: ${cdpUrl}`,
     `Projects Dir: ${projectsDir}`,
     `API Key:      ${apiKey}`,
+    `npm Package:  https://www.npmjs.com/package/antigravity-remote-cli`,
+    `CLI GitHub:   https://github.com/MD-ELIUS/antigravity-remote-cli`,
+    `Android App:  https://github.com/MD-ELIUS/antigravity-remote-android`,
   ];
 
   const width = Math.max(...lines.map((l) => l.length)) + 4;
@@ -137,12 +392,16 @@ program
   .option('--restart-ide', 'Terminate existing Antigravity IDE processes and relaunch with CDP', false)
   .option('--tunnel', 'Expose server via Cloudflare Quick Tunnel (cloudflared http2)', false)
   .option('--tunnel-token <token>', 'Run permanent Cloudflare Named Tunnel with token (or CF_TUNNEL_TOKEN env)')
+  .option('--named-tunnel', 'Expose server via saved Cloudflare Named Tunnel token', false)
   .option('--funnel', 'Expose server via Tailscale Funnel (https://<host>.ts.net)', false)
   .option('--local', 'Skip interactive menu and start in Local LAN mode', false)
   .option('--lan', 'Alias for --local (start in Local LAN mode)', false)
   .option('--tailscale-ip', 'Expose server via private Tailscale IP (100.x.x.x)', false)
+  .option('--tailscale', 'Alias for --tailscale-ip', false)
   .option('--public-url <url>', 'Public domain URL for Named Tunnel Pairing URL & QR code (or PUBLIC_URL env)')
   .option('--allow-sleep', 'Allow the host PC to sleep while server is running', false)
+  .option('--daemon-only', 'Start only the background Daemon (port 4000) without Antigravity IDE or Main Server (port 4001)', false)
+  .option('--no-autostart', 'Skip automatic boot autostart setup on first run')
   .option('--no-qr', 'Disable terminal QR code output');
 
 program.parse(process.argv);
@@ -209,19 +468,91 @@ function extractTunnelToken(rawInput) {
   return lastPart.replace(/^["']+|["']+$/g, '').trim();
 }
 
-const port = Number(opts.port) || 4000;
+function loadCliConfig() {
+  const configPath = path.join(os.homedir(), '.antigravity-remote', 'config.json');
+  try {
+    if (fs.existsSync(configPath)) {
+      return JSON.parse(fs.readFileSync(configPath, 'utf8')) || {};
+    }
+  } catch {
+    // ignore corrupt config
+  }
+  return {};
+}
+
+function saveCliConfig(updates) {
+  const configDir = path.join(os.homedir(), '.antigravity-remote');
+  const configPath = path.join(configDir, 'config.json');
+  try {
+    const existing = loadCliConfig();
+    fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(configPath, JSON.stringify({ ...existing, ...updates }, null, 2) + '\n', {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+  } catch {
+    // ignore
+  }
+}
+
+function writeDaemonStatus({ tunnelUrl, connectionMode, port: activePort, apiKey: activeKey }) {
+  const statusDir = path.join(os.homedir(), '.antigravity-remote');
+  const statusPath = path.join(statusDir, 'daemon-status.json');
+  try {
+    fs.mkdirSync(statusDir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(
+      statusPath,
+      JSON.stringify(
+        {
+          tunnelUrl: tunnelUrl || null,
+          connectionMode: connectionMode || 'cloudflare_quick',
+          port: activePort,
+          apiKey: activeKey,
+          updatedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      ) + '\n',
+      { encoding: 'utf8', mode: 0o600 }
+    );
+  } catch {
+    // ignore
+  }
+}
+
+const savedCfg = loadCliConfig();
+const port = Number(opts.port) || DEFAULT_DAEMON_PORT;
+const serverPort = DEFAULT_SERVER_PORT;
 const rotateKeyFlag = Boolean(opts.rotateKey || opts.newKey);
-let apiKey = resolveApiKey({ customKey: opts.key, rotateKey: rotateKeyFlag });
+let identity;
+try {
+  identity = ensureIdentityConfig({
+    customKey: opts.key || process.env.API_KEY || '',
+    rotateKey: rotateKeyFlag,
+  });
+} catch (err) {
+  console.error(`Error: ${err.message}`);
+  process.exit(1);
+}
+if (rotateKeyFlag) {
+  console.log('API Key rotated. Previous pairing URLs are now invalid.');
+}
+let apiKey = identity.apiKey;
+const { pairId, sharedSecret, nostrPrivKey } = identity;
 const cdpUrl = opts.cdp;
 const idePath = opts.idePath;
 const autoLaunch = opts.launch !== false;
 const restartIde = Boolean(opts.restartIde);
-let tunnelToken = extractTunnelToken(opts.tunnelToken || process.env.CF_TUNNEL_TOKEN || '');
-let publicUrl = normalizePublicUrl(opts.publicUrl || process.env.PUBLIC_URL || '');
+let tunnelToken = extractTunnelToken(
+  opts.tunnelToken || process.env.CF_TUNNEL_TOKEN || (opts.namedTunnel ? savedCfg.tunnelToken : '') || ''
+);
+let publicUrl = normalizePublicUrl(
+  opts.publicUrl || process.env.PUBLIC_URL || (opts.namedTunnel ? savedCfg.publicUrl : '') || ''
+);
 let useFunnel = Boolean(opts.funnel);
 let useTunnel = Boolean(opts.tunnel);
 const useLocal = Boolean(opts.local || opts.lan);
-let useTailscaleIp = Boolean(opts.tailscaleIp);
+let useTailscaleIp = Boolean(opts.tailscaleIp || opts.tailscale);
 const allowSleep = Boolean(opts.allowSleep);
 const showQr = opts.qr !== false;
 
@@ -264,7 +595,8 @@ let isShuttingDown = false;
 function shutdown(signal) {
   if (isShuttingDown) return;
   isShuttingDown = true;
-  console.log(`\nReceived ${signal}. Shutting down gracefully...`);
+  console.log(`\nReceived ${signal}. Stopping Main Antigravity Server (port ${serverPort})...`);
+  clearServerPid();
 
   if (keepAwakeHandle) {
     keepAwakeHandle.stop();
@@ -279,6 +611,13 @@ function shutdown(signal) {
   }
 
   if (wss) {
+    for (const client of wss.clients) {
+      try {
+        client.terminate();
+      } catch {
+        // Ignore already-closed WebSocket client
+      }
+    }
     wss.close();
   }
 
@@ -286,6 +625,9 @@ function shutdown(signal) {
     server.close(() => {
       process.exit(0);
     });
+    if (typeof server.closeAllConnections === 'function') {
+      server.closeAllConnections();
+    }
     setTimeout(() => process.exit(0), 3000).unref();
   } else {
     process.exit(0);
@@ -520,7 +862,7 @@ async function promptConnectionMode() {
         '\nGenerate a new API Key and invalidate all existing links? (Y/n): '
       );
       if (confirmed) {
-        apiKey = resolveApiKey({ rotateKey: true });
+        apiKey = ensureIdentityConfig({ rotateKey: true }).apiKey;
         console.log(`\x1b[32mNew API Key:\x1b[0m ${apiKey}\n`);
       }
       continue;
@@ -624,6 +966,10 @@ async function ensureWindowsFirewallForLan() {
 
 async function main() {
   await promptConnectionMode();
+  await ensureAutostartOnFirstRun({
+    skip: opts.autostart === false,
+    tunnelFlag: useFunnel ? '--funnel' : '--tunnel',
+  });
   await ensureWindowsFirewallForLan();
 
   if (!allowSleep) {
@@ -641,24 +987,63 @@ async function main() {
 
   const app = createServer({ apiKey, cdpUrl, projectsDir, defaultProject, idePath });
 
-  server = app.listen(port, '0.0.0.0', async () => {
+  // Ensure the ultra-lightweight Daemon (port 4000) is running in background
+  const daemonEntry = path.resolve(__dirname, '../src/daemon.js');
+  const daemonStartedAt = Date.now();
+  if (!isDaemonRunning()) {
+    const daemonArgs = ['--port', String(port), '--server-port', String(serverPort)];
+    if (useTunnel) daemonArgs.push('--tunnel');
+    else if (useFunnel) daemonArgs.push('--funnel');
+    await startDaemon(daemonEntry, daemonArgs);
+  }
+
+  server = app.listen(serverPort, '127.0.0.1', async () => {
+    writeServerPid(process.pid);
     wss = attachWebSocketServer(server, { apiKey, cdpUrl });
+    app.locals.wss = wss;
     const lanIp = getLanIp();
     const tailscaleIp = getTailscaleIp();
+
+    const modeMeta = tunnelToken
+      ? { connectionMode: 'cloudflare_named' }
+      : useFunnel
+        ? { connectionMode: 'tailscale_funnel' }
+        : useTunnel
+          ? { connectionMode: 'cloudflare_quick' }
+          : useTailscaleIp
+            ? { connectionMode: 'tailscale_ip' }
+            : { connectionMode: 'local_lan' };
+
+    if (tunnelToken) {
+      saveConfigFields({ tunnelToken, ...(publicUrl ? { publicUrl } : {}) });
+    }
+
     const localUrl = `http://localhost:${port}`;
     const lanUrl = `http://${lanIp}:${port}`;
-    const tailscaleUrl = tailscaleIp ? `http://${tailscaleIp}:${port}` : null;
+    let tailscaleUrl = tailscaleIp ? `http://${tailscaleIp}:${port}` : null;
     let funnelUrl = null;
     let tunnelUrl = null;
     let namedTunnelActive = false;
 
     function printPairingInfo(activeUrl, label = 'Pairing URL') {
-      const pairingUrl = `${activeUrl}/?key=${encodeURIComponent(apiKey)}`;
       if (showQr) {
-        console.log(`Scan QR code on your mobile device (${label}):`);
-        qrcode.generate(pairingUrl, { small: true });
+        printDualQrCodes({
+          identity: { pairId, sharedSecret, nostrPrivKey, apiKey },
+          directBaseUrl: activeUrl,
+          endpoints: {
+            tunnelUrl: tunnelUrl || null,
+            funnelUrl: funnelUrl || null,
+            localUrl: lanUrl || null,
+            tailscaleUrl: tailscaleUrl || null,
+          },
+          showAppQr: true,
+          showWebQr: true,
+          label,
+        });
+      } else if (activeUrl) {
+        console.log(`${label}: ${activeUrl}/?key=${encodeURIComponent(apiKey)}`);
+        console.log(`Pair ID: ${pairId.slice(0, 12)}...\n`);
       }
-      console.log(`${label}: ${pairingUrl}\n`);
     }
 
     async function launchQuickTunnel(isRestart = false) {
@@ -759,7 +1144,16 @@ async function main() {
 
     while (true) {
       if (useFunnel) {
-        console.log('Starting Tailscale Funnel...');
+        console.log('Starting Tailscale Funnel on Daemon (port 4000)...');
+        const daemonStatus = await waitForDaemonEndpoints({
+          expectFunnel: true,
+          startedAtMs: daemonStartedAt,
+          timeoutMs: 18000,
+        });
+        if (daemonStatus?.tailscaleUrl && daemonStatus.tailscaleUrl.startsWith('https://')) {
+          funnelUrl = daemonStatus.tailscaleUrl;
+          break;
+        }
         try {
           tunnelHandle = await startTailscaleFunnel(port, {
             onUnexpectedExit: (code, detail) => {
@@ -798,13 +1192,44 @@ async function main() {
         }
         break;
       } else if (useTunnel) {
-        console.log('Starting Cloudflare Quick Tunnel (http2)...');
-        await launchQuickTunnel(false);
+        console.log('Starting Cloudflare Quick Tunnel on Daemon (port 4000)...');
+        const daemonStatus = await waitForDaemonEndpoints({
+          expectTunnel: true,
+          startedAtMs: daemonStartedAt,
+          timeoutMs: 18000,
+        });
+        if (daemonStatus?.tunnelUrl) {
+          tunnelUrl = daemonStatus.tunnelUrl;
+        } else {
+          await launchQuickTunnel(false);
+        }
         break;
       } else {
         break;
       }
     }
+
+    if (tunnelUrl || funnelUrl) {
+      await publishEndpointsToNostr({
+        pairId,
+        sharedSecret,
+        nostrPrivKey,
+        endpoints: {
+          localUrl: lanUrl,
+          tunnelUrl,
+          tailscaleUrl: funnelUrl || tailscaleUrl,
+        },
+      }).catch(() => {});
+    }
+
+    writeDaemonStatus({
+      localUrl: lanUrl,
+      tailscaleUrl: funnelUrl || tailscaleUrl,
+      tunnelUrl: tunnelUrl || null,
+      connectionMode: modeMeta.connectionMode,
+      port,
+      apiKey,
+    });
 
     printSummaryBox({
       localUrl,
@@ -848,14 +1273,7 @@ async function main() {
       console.log(`  Step 2: Scan the QR code (if blocked, allow port ${port} in Windows Firewall).\n`);
     }
 
-    const RED_BOLD = '\x1b[1;31m';
-    const YELLOW = '\x1b[33m';
-    const RESET = '\x1b[0m';
-    console.log(
-      `${RED_BOLD}[SECURITY WARNING]${RESET} ${YELLOW}NEVER share this QR code, Pairing URL, or API Key (or screenshots of them).${RESET}\n` +
-      `${YELLOW}Anyone with the link can control your Antigravity IDE, files, and terminal while the server is running.${RESET}\n` +
-      `${YELLOW}Press Ctrl+C at any time to shut down the server and immediately revoke access.${RESET}\n`
-    );
+    printSecurityAndStopInstructions({ isForeground: true });
   });
 
   server.on('error', (err) => {

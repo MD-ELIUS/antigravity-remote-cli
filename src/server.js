@@ -9,6 +9,8 @@ import express from 'express';
 import cors from 'cors';
 import { WebSocketServer } from 'ws';
 
+import { createRateLimitedAuth, getClientIp } from './auth.js';
+
 const execFileAsync = promisify(execFile);
 
 import {
@@ -28,6 +30,7 @@ import {
   listProjects,
   openProject,
   browseDirectory,
+  listFileSystem,
   openFolder,
   runTerminalCommand,
   listFiles,
@@ -41,20 +44,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
 
-function timingSafeEqualStr(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false;
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
-}
-
 const asyncHandler = (fn) => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next);
 };
 
 export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.', idePath }) {
   const app = express();
+  const auth = createRateLimitedAuth(apiKey);
+  app.locals.auth = auth;
   let activeProjectsDir = path.resolve(projectsDir);
   let activeDefaultProject = defaultProject;
 
@@ -64,17 +61,8 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
   // Serve standalone-ready mobile web UI
   app.use(express.static(PUBLIC_DIR));
 
-  // Protect all /api/* routes with x-api-key middleware
-  app.use('/api', (req, res, next) => {
-    const provided = req.header('x-api-key') || '';
-    if (!timingSafeEqualStr(provided, apiKey)) {
-      return res.status(401).json({
-        ok: false,
-        error: 'Unauthorized: invalid or missing x-api-key header.',
-      });
-    }
-    return next();
-  });
+  // Protect all /api/* routes with Authorization: Bearer <apiKey> / x-api-key + rate limiting
+  app.use('/api', auth.middleware);
 
   app.get(
     '/api/health',
@@ -141,6 +129,31 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
       const dir = typeof req.query.dir === 'string' && req.query.dir.trim() ? req.query.dir.trim() : '';
       const result = await browseDirectory(dir, activeProjectsDir);
       res.json(result);
+    })
+  );
+
+  app.get(
+    '/api/fs/list',
+    asyncHandler(async (req, res) => {
+      const targetPath = typeof req.query.path === 'string' ? req.query.path : '';
+      const result = await listFileSystem(targetPath);
+      res.json(result);
+    })
+  );
+
+  app.post(
+    '/api/projects/open',
+    asyncHandler(async (req, res) => {
+      const targetPath = req.body?.path || req.body?.folderPath || req.body?.project;
+      const result = await openFolder(targetPath, { idePath, cdpUrl });
+      activeProjectsDir = result.folderPath;
+      activeDefaultProject = '.';
+      res.json({
+        ...result,
+        cwd: activeProjectsDir,
+        projectsDir: activeProjectsDir,
+        defaultProject: activeDefaultProject,
+      });
     })
   );
 
@@ -228,6 +241,97 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
       const windowSel = windowTitle ?? windowIndex ?? null;
       const result = await selectModel(cdpUrl, targetModel, windowSel);
       res.json(result);
+    })
+  );
+
+  app.post(
+    '/api/chat/attach',
+    express.raw({ type: 'multipart/form-data', limit: '20mb' }),
+    asyncHandler(async (req, res) => {
+      let filename = '';
+      let mimeType = 'application/octet-stream';
+      let fileBuffer = null;
+      let promptText = '';
+      let windowSel = null;
+
+      const contentType = req.header('content-type') || '';
+      if (contentType.includes('multipart/form-data') && Buffer.isBuffer(req.body)) {
+        const boundaryMatch = contentType.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+        const boundary = boundaryMatch ? boundaryMatch[1] || boundaryMatch[2] : '';
+        if (!boundary) {
+          return res.status(400).json({ ok: false, error: 'Missing multipart boundary.' });
+        }
+        const boundaryBuf = Buffer.from(`--${boundary}`);
+        const raw = req.body;
+        let pos = raw.indexOf(boundaryBuf);
+        while (pos !== -1) {
+          const next = raw.indexOf(boundaryBuf, pos + boundaryBuf.length);
+          if (next === -1) break;
+          const part = raw.subarray(pos + boundaryBuf.length + 2, next - 2);
+          const headerEnd = part.indexOf(Buffer.from('\r\n\r\n'));
+          if (headerEnd !== -1) {
+            const headersStr = part.subarray(0, headerEnd).toString('utf8');
+            const bodyBuf = part.subarray(headerEnd + 4);
+            const nameMatch = headersStr.match(/name="([^"]+)"/i);
+            const fileMatch = headersStr.match(/filename="([^"]+)"/i);
+            const typeMatch = headersStr.match(/content-type:\s*([^\r\n]+)/i);
+            const fieldName = nameMatch ? nameMatch[1] : '';
+            if (fileMatch) {
+              filename = fileMatch[1];
+              if (typeMatch) mimeType = typeMatch[1].trim();
+              fileBuffer = bodyBuf;
+            } else if (fieldName === 'prompt') {
+              promptText = bodyBuf.toString('utf8').trim();
+            } else if (fieldName === 'windowTitle' || fieldName === 'windowIndex') {
+              windowSel = bodyBuf.toString('utf8').trim();
+            }
+          }
+          pos = next;
+        }
+      } else {
+        const {
+          filename: fn,
+          mimeType: mt,
+          data,
+          dataBase64,
+          prompt,
+          windowTitle,
+          windowIndex,
+        } = req.body || {};
+        filename = typeof fn === 'string' ? fn : '';
+        mimeType = typeof mt === 'string' && mt ? mt : mimeType;
+        promptText = typeof prompt === 'string' ? prompt.trim() : '';
+        windowSel = windowTitle ?? windowIndex ?? null;
+        const b64 = typeof data === 'string' ? data : typeof dataBase64 === 'string' ? dataBase64 : '';
+        if (b64) {
+          fileBuffer = Buffer.from(b64.replace(/^data:[^;]+;base64,/, ''), 'base64');
+        }
+      }
+
+      if (!filename || !fileBuffer || fileBuffer.length === 0) {
+        return res.status(400).json({ ok: false, error: 'filename and file data are required.' });
+      }
+
+      const attachmentId = crypto.randomUUID();
+      const safeName = path.basename(filename).replace(/[^a-zA-Z0-9._-]/g, '_') || 'attachment';
+      const uploadDir = path.join(activeProjectsDir, '.antigravity-remote', 'uploads');
+      await fs.mkdir(uploadDir, { recursive: true });
+      const localPath = path.join(uploadDir, `${attachmentId}-${safeName}`);
+      await fs.writeFile(localPath, fileBuffer);
+
+      const attachResult = await attachFileToChat(cdpUrl, localPath, mimeType, safeName, windowSel);
+      if (promptText) {
+        await sendPrompt(cdpUrl, promptText, windowSel);
+      }
+
+      res.json({
+        ...attachResult,
+        ok: true,
+        attachmentId,
+        localPath,
+        filename: safeName,
+        mimeType,
+      });
     })
   );
 
@@ -349,6 +453,50 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
     });
   });
 
+  app.post(
+    '/api/system/power',
+    asyncHandler(async (req, res) => {
+      const action = typeof req.body?.action === 'string' ? req.body.action.trim().toLowerCase() : '';
+      if (!['restart', 'stop', 'shutdown'].includes(action)) {
+        return res.status(400).json({
+          ok: false,
+          error: 'Invalid action. Expected "restart", "stop", or "shutdown".',
+        });
+      }
+
+      if (action === 'restart') {
+        // Soft restart: keep HTTP server + Cloudflare Quick Tunnel alive so the URL never changes,
+        // re-establish CDP connection, and reset WebSocket clients so mobile auto-reconnects cleanly.
+        await listWindows(cdpUrl).catch(() => []);
+        res.json({
+          ok: true,
+          action: 'restart',
+          mode: 'soft',
+          message: 'Server & CDP restarted. Reconnecting...',
+        });
+        setTimeout(() => {
+          app.locals.wss?.softReset?.();
+        }, 100).unref();
+        return;
+      }
+
+      if (action === 'stop') {
+        res.json({ ok: true, action: 'stop', message: 'Stopping server...' });
+        setTimeout(() => {
+          setTimeout(() => process.exit(0), 1000).unref();
+          process.emit('SIGTERM');
+        }, 500).unref();
+        return;
+      }
+
+      res.json({ ok: true, action: 'shutdown', message: 'Shutting down PC...' });
+      setTimeout(() => {
+        const args = process.platform === 'win32' ? ['/s', '/t', '3'] : ['-h', 'now'];
+        execFile('shutdown', args, { shell: false, windowsHide: true }, () => {});
+      }, 500).unref();
+    })
+  );
+
   // Git Status, Diff & One-Tap Commit
   async function execGit(cwd, args) {
     return execFileAsync('git', args, {
@@ -451,6 +599,7 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
  */
 export function attachWebSocketServer(httpServer, { apiKey, cdpUrl }) {
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  const auth = createRateLimitedAuth(apiKey);
   let pollTimer = null;
   const lastHashByWindow = new Map();
 
@@ -474,6 +623,7 @@ export function attachWebSocketServer(httpServer, { apiKey, cdpUrl }) {
             type: 'chat_update',
             windowTitle,
             messages: data.messages || [],
+            pendingActions: data.pendingActions || null,
           });
           const hash = crypto.createHash('sha1').update(payload).digest('hex');
           if (hash !== lastHashByWindow.get(windowTitle)) {
@@ -515,9 +665,11 @@ export function attachWebSocketServer(httpServer, { apiKey, cdpUrl }) {
   wss.on('connection', (ws, req) => {
     try {
       const url = new URL(req.url || '/ws', 'http://localhost');
-      const key = url.searchParams.get('key') || '';
-      if (!timingSafeEqualStr(key, apiKey)) {
-        ws.close(4001, 'Unauthorized');
+      const authHeader = (req.headers.authorization || '').replace(/^bearer\s+/i, '').trim();
+      const key = authHeader || String(req.headers['x-api-key'] || '').trim() || url.searchParams.get('key') || '';
+      const check = auth.verifyToken(getClientIp(req), key);
+      if (!check.ok) {
+        ws.close(4001, check.locked ? 'Rate limited' : 'Unauthorized');
         return;
       }
     } catch {
@@ -544,6 +696,18 @@ export function attachWebSocketServer(httpServer, { apiKey, cdpUrl }) {
     ws.on('close', ensurePolling);
     ws.on('error', ensurePolling);
   });
+
+  wss.softReset = () => {
+    lastHashByWindow.clear();
+    for (const client of wss.clients) {
+      try {
+        client.close(1012, 'Server soft restart');
+      } catch {
+        // Ignore already-closed socket
+      }
+    }
+    ensurePolling();
+  };
 
   return wss;
 }

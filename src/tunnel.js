@@ -1,9 +1,13 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 const TUNNEL_URL_REGEX = /https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/;
+const CLOUDFLARED_BIN_DIR = path.join(os.homedir(), '.antigravity-remote', 'bin');
 
 const CLOUDFLARED_INSTALL_GUIDE = [
   'cloudflared is required for Cloudflare Tunnel.',
@@ -16,10 +20,80 @@ const CLOUDFLARED_INSTALL_GUIDE = [
 
 async function hasGlobalCloudflared() {
   try {
-    await execFileAsync('cloudflared', ['--version'], { timeout: 3000 });
+    await execFileAsync('cloudflared', ['--version'], { shell: false, windowsHide: true, timeout: 3000 });
     return true;
   } catch {
     return false;
+  }
+}
+
+function getCloudflaredAssetName() {
+  const plat = process.platform;
+  const arch = process.arch;
+  if (plat === 'win32') {
+    return arch === 'ia32' ? 'cloudflared-windows-386.exe' : 'cloudflared-windows-amd64.exe';
+  }
+  if (plat === 'darwin') {
+    return arch === 'arm64' ? 'cloudflared-darwin-arm64.tgz' : 'cloudflared-darwin-amd64.tgz';
+  }
+  if (arch === 'arm64') return 'cloudflared-linux-arm64';
+  if (arch === 'arm') return 'cloudflared-linux-arm';
+  return 'cloudflared-linux-amd64';
+}
+
+function getLocalCloudflaredPath() {
+  const ext = process.platform === 'win32' ? '.exe' : '';
+  return path.join(CLOUDFLARED_BIN_DIR, `cloudflared${ext}`);
+}
+
+async function downloadAndVerifyCloudflared(destPath) {
+  const assetName = getCloudflaredAssetName();
+  const relRes = await fetch('https://api.github.com/repos/cloudflare/cloudflared/releases/latest', {
+    headers: { 'User-Agent': 'antigravity-remote-cli' },
+  });
+  if (!relRes.ok) {
+    throw new Error(`Failed to fetch cloudflared release metadata (HTTP ${relRes.status})`);
+  }
+  const relJson = await relRes.json();
+  const asset = (relJson.assets || []).find((a) => a.name === assetName);
+  if (!asset?.browser_download_url) {
+    throw new Error(`No official cloudflared release asset found for ${assetName}`);
+  }
+
+  // Extract official SHA-256 checksum from release body
+  const body = String(relJson.body || '');
+  const escaped = assetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const shaMatch =
+    body.match(new RegExp(`${escaped}[^\\n]*?\\b([a-f0-9]{64})\\b`, 'i')) ||
+    body.match(new RegExp(`\\b([a-f0-9]{64})\\b\\s+\\*?${escaped}`, 'i'));
+  const expectedSha256 = shaMatch ? shaMatch[1].toLowerCase() : null;
+  if (!expectedSha256) {
+    throw new Error(`Official SHA-256 checksum for ${assetName} not found in release notes.`);
+  }
+
+  const binRes = await fetch(asset.browser_download_url, {
+    headers: { 'User-Agent': 'antigravity-remote-cli' },
+  });
+  if (!binRes.ok) {
+    throw new Error(`Failed to download cloudflared (${binRes.status})`);
+  }
+  const buffer = Buffer.from(await binRes.arrayBuffer());
+  const actualSha256 = crypto.createHash('sha256').update(buffer).digest('hex').toLowerCase();
+  if (actualSha256 !== expectedSha256) {
+    throw new Error(`SHA-256 verification failed for ${assetName} (expected ${expectedSha256}, got ${actualSha256}).`);
+  }
+
+  fs.mkdirSync(path.dirname(destPath), { recursive: true, mode: 0o700 });
+  if (assetName.endsWith('.tgz')) {
+    const tgzPath = `${destPath}.tgz`;
+    fs.writeFileSync(tgzPath, buffer, { mode: 0o600 });
+    await execFileAsync('tar', ['-xzf', tgzPath, '-C', path.dirname(destPath)], { shell: false, timeout: 15000 });
+    fs.unlinkSync(tgzPath);
+  } else {
+    fs.writeFileSync(destPath, buffer, { mode: 0o755 });
+  }
+  if (process.platform !== 'win32') {
+    fs.chmodSync(destPath, 0o755);
   }
 }
 
@@ -28,37 +102,23 @@ export async function checkCloudflared() {
     return 'cloudflared';
   }
 
-  let bundledBin = '';
-  let installCloudflared = null;
+  const localBin = getLocalCloudflaredPath();
+  if (fs.existsSync(localBin)) {
+    return localBin;
+  }
+
+  console.log('Downloading official cloudflared binary & verifying SHA-256 checksum...');
   try {
-    const cf = await import('cloudflared');
-    bundledBin = cf.bin || '';
-    installCloudflared = cf.install || null;
-  } catch {
+    await downloadAndVerifyCloudflared(localBin);
+  } catch (err) {
+    throw new Error(`${CLOUDFLARED_INSTALL_GUIDE}\n(${err.message})`);
+  }
+
+  if (!fs.existsSync(localBin)) {
     throw new Error(CLOUDFLARED_INSTALL_GUIDE);
   }
 
-  if (!bundledBin) {
-    throw new Error(CLOUDFLARED_INSTALL_GUIDE);
-  }
-
-  if (!fs.existsSync(bundledBin)) {
-    if (typeof installCloudflared !== 'function') {
-      throw new Error(CLOUDFLARED_INSTALL_GUIDE);
-    }
-    console.log('Downloading cloudflared binary for first-time tunnel use...');
-    try {
-      await installCloudflared(bundledBin);
-    } catch {
-      throw new Error(CLOUDFLARED_INSTALL_GUIDE);
-    }
-  }
-
-  if (!fs.existsSync(bundledBin)) {
-    throw new Error(CLOUDFLARED_INSTALL_GUIDE);
-  }
-
-  return bundledBin;
+  return localBin;
 }
 
 /**
@@ -76,7 +136,7 @@ export async function startTunnel(port, { timeoutMs = 20000, onUnexpectedExit } 
     const child = spawn(
       binaryPath,
       ['tunnel', '--protocol', 'http2', '--url', `http://localhost:${port}`],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
+      { shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
     );
 
     const cleanup = () => {
@@ -147,7 +207,7 @@ export async function startNamedTunnel(token, { onUnexpectedExit } = {}) {
   const child = spawn(
     binaryPath,
     ['tunnel', '--protocol', 'http2', 'run', '--token', token.trim()],
-    { stdio: ['ignore', 'pipe', 'pipe'] }
+    { shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }
   );
 
   const close = () => {
@@ -249,6 +309,32 @@ function makeNotLoggedInError() {
   return err;
 }
 
+export async function detectTailscaleInfo() {
+  const tailscaleBin = await resolveTailscaleBin();
+  if (!tailscaleBin) return { installed: false, running: false, ip: null, dnsName: null };
+  try {
+    const { stdout } = await execFileAsync(tailscaleBin, ['status', '--json'], {
+      shell: false,
+      windowsHide: true,
+      timeout: 4000,
+    });
+    const parsed = JSON.parse(stdout || '{}');
+    const state = String(parsed.BackendState || '');
+    const self = parsed.Self || {};
+    const ips = Array.isArray(self.TailscaleIPs) ? self.TailscaleIPs : [];
+    const ipv4 = ips.find((ip) => /^\d+\.\d+\.\d+\.\d+$/.test(ip)) || null;
+    const dnsName = typeof self.DNSName === 'string' ? self.DNSName.replace(/\.$/, '') : null;
+    return {
+      installed: true,
+      running: state === 'Running',
+      ip: ipv4,
+      dnsName,
+    };
+  } catch {
+    return { installed: true, running: false, ip: null, dnsName: null };
+  }
+}
+
 export async function checkTailscaleStatus() {
   const tailscaleBin = await resolveTailscaleBin();
   if (!tailscaleBin) {
@@ -325,6 +411,8 @@ export async function startTailscaleFunnel(port, { timeoutMs = 20000, onUnexpect
     let outputLog = '';
 
     const child = spawn(tailscaleBin, ['funnel', String(port)], {
+      shell: false,
+      windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
