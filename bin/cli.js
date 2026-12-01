@@ -128,19 +128,21 @@ function printDualQrCodes({
   console.log('');
 }
 
-function printSecurityAndStopInstructions({ isForeground = false } = {}) {
+function printSecurityAndStopInstructions({ isForeground = false, webOnly = false } = {}) {
   const RED_BOLD = '\x1b[1;31m';
   const YELLOW = '\x1b[33m';
   const CYAN = '\x1b[36m';
   const RESET = '\x1b[0m';
-  const mainStopLine = isForeground
-    ? `${YELLOW}  • Stop Main Server (Port 4001) only: ${CYAN}Ctrl+C${YELLOW} or ${CYAN}ag-remote stop${YELLOW} (keeps Daemon 4000 & Direct Terminal alive)${RESET}\n`
-    : `${YELLOW}  • Stop Main Server (Port 4001) only: ${CYAN}ag-remote stop${YELLOW} (keeps Daemon 4000 & Direct Terminal alive)${RESET}\n`;
+  const stopLines = webOnly
+    ? `${YELLOW}  • Stop Web Server: ${CYAN}Ctrl+C${YELLOW} (Web-Only mode — no background Daemon is running)${RESET}\n`
+    : (isForeground
+        ? `${YELLOW}  • Stop Main Server (Port 4001) only: ${CYAN}Ctrl+C${YELLOW} or ${CYAN}ag-remote stop${YELLOW} (keeps Daemon 4000 & Direct Terminal alive)${RESET}\n`
+        : `${YELLOW}  • Stop Main Server (Port 4001) only: ${CYAN}ag-remote stop${YELLOW} (keeps Daemon 4000 & Direct Terminal alive)${RESET}\n`) +
+      `${YELLOW}  • Stop BOTH Main Server & Daemon (Port 4000): ${CYAN}ag-remote stop --all${YELLOW} (revokes all access & closes tunnels)${RESET}\n`;
   console.log(
     `${RED_BOLD}[SECURITY WARNING]${RESET} ${YELLOW}NEVER share this QR code, Pairing URL, or API Key (or screenshots of them).${RESET}\n` +
     `${YELLOW}Anyone with the link can control your Antigravity IDE, files, and terminal while the servers are running.${RESET}\n` +
-    mainStopLine +
-    `${YELLOW}  • Stop BOTH Main Server & Daemon (Port 4000): ${CYAN}ag-remote stop --all${YELLOW} (revokes all access & closes tunnels)${RESET}\n` +
+    stopLines +
     `${CYAN}Contact & Support: mdelius.nfs@gmail.com${RESET}\n`
   );
 }
@@ -401,6 +403,7 @@ program
   .option('--public-url <url>', 'Public domain URL for Named Tunnel Pairing URL & QR code (or PUBLIC_URL env)')
   .option('--allow-sleep', 'Allow the host PC to sleep while server is running', false)
   .option('--daemon-only', 'Start only the background Daemon (port 4000) without Antigravity IDE or Main Server (port 4001)', false)
+  .option('--web-only', 'Run only the Web UI & IDE server in the foreground without background Daemon (port 4000)', false)
   .option('--no-autostart', 'Skip automatic boot autostart setup on first run')
   .option('--no-qr', 'Disable terminal QR code output');
 
@@ -554,6 +557,7 @@ let useTunnel = Boolean(opts.tunnel);
 const useLocal = Boolean(opts.local || opts.lan);
 let useTailscaleIp = Boolean(opts.tailscaleIp || opts.tailscale);
 const allowSleep = Boolean(opts.allowSleep);
+const webOnly = Boolean(opts.webOnly);
 const showQr = opts.qr !== false;
 
 if ([useLocal, useTailscaleIp, useFunnel, useTunnel, Boolean(tunnelToken)].filter(Boolean).length > 1) {
@@ -987,17 +991,19 @@ async function main() {
 
   const app = createServer({ apiKey, cdpUrl, projectsDir, defaultProject, idePath });
 
-  // Ensure the ultra-lightweight Daemon (port 4000) is running in background
+  // Ensure the ultra-lightweight Daemon (port 4000) is running in background (unless --web-only)
   const daemonEntry = path.resolve(__dirname, '../src/daemon.js');
   const daemonStartedAt = Date.now();
-  if (!isDaemonRunning()) {
+  if (!webOnly && !isDaemonRunning()) {
     const daemonArgs = ['--port', String(port), '--server-port', String(serverPort)];
     if (useTunnel) daemonArgs.push('--tunnel');
     else if (useFunnel) daemonArgs.push('--funnel');
     await startDaemon(daemonEntry, daemonArgs);
   }
 
-  server = app.listen(serverPort, '127.0.0.1', async () => {
+  const listenPort = webOnly ? port : serverPort;
+  const listenHost = webOnly ? '0.0.0.0' : '127.0.0.1';
+  server = app.listen(listenPort, listenHost, async () => {
     writeServerPid(process.pid);
     wss = attachWebSocketServer(server, { apiKey, cdpUrl });
     app.locals.wss = wss;
@@ -1036,7 +1042,7 @@ async function main() {
             localUrl: lanUrl || null,
             tailscaleUrl: tailscaleUrl || null,
           },
-          showAppQr: true,
+          showAppQr: !webOnly,
           showWebQr: true,
           label,
         });
@@ -1046,7 +1052,7 @@ async function main() {
       }
     }
 
-    async function launchQuickTunnel(isRestart = false) {
+    async function launchQuickTunnel(isRestart = false, attempt = 1) {
       try {
         tunnelHandle = await startTunnel(port, {
           onUnexpectedExit: (code) => {
@@ -1067,6 +1073,11 @@ async function main() {
           printPairingInfo(tunnelUrl);
         }
       } catch (err) {
+        if (!isRestart && attempt < 2) {
+          console.warn(`\x1b[33m[Retry]\x1b[0m Tunnel attempt ${attempt} failed (${err.message}). Retrying in 2s...`);
+          await new Promise((r) => setTimeout(r, 2000));
+          return launchQuickTunnel(false, attempt + 1);
+        }
         console.warn(`[Warning] Tunnel unavailable: ${err.message}`);
         if (!isRestart) {
           console.warn('Continuing with Local/LAN URLs.\n');
@@ -1144,15 +1155,19 @@ async function main() {
 
     while (true) {
       if (useFunnel) {
-        console.log('Starting Tailscale Funnel on Daemon (port 4000)...');
-        const daemonStatus = await waitForDaemonEndpoints({
-          expectFunnel: true,
-          startedAtMs: daemonStartedAt,
-          timeoutMs: 18000,
-        });
-        if (daemonStatus?.tailscaleUrl && daemonStatus.tailscaleUrl.startsWith('https://')) {
-          funnelUrl = daemonStatus.tailscaleUrl;
-          break;
+        if (!webOnly) {
+          console.log('Starting Tailscale Funnel on Daemon (port 4000)...');
+          const daemonStatus = await waitForDaemonEndpoints({
+            expectFunnel: true,
+            startedAtMs: daemonStartedAt,
+            timeoutMs: 18000,
+          });
+          if (daemonStatus?.tailscaleUrl && daemonStatus.tailscaleUrl.startsWith('https://')) {
+            funnelUrl = daemonStatus.tailscaleUrl;
+            break;
+          }
+        } else {
+          console.log(`Starting Tailscale Funnel directly (port ${port}, Web-Only)...`);
         }
         try {
           tunnelHandle = await startTailscaleFunnel(port, {
@@ -1192,15 +1207,20 @@ async function main() {
         }
         break;
       } else if (useTunnel) {
-        console.log('Starting Cloudflare Quick Tunnel on Daemon (port 4000)...');
-        const daemonStatus = await waitForDaemonEndpoints({
-          expectTunnel: true,
-          startedAtMs: daemonStartedAt,
-          timeoutMs: 18000,
-        });
-        if (daemonStatus?.tunnelUrl) {
-          tunnelUrl = daemonStatus.tunnelUrl;
+        if (!webOnly) {
+          console.log('Starting Cloudflare Quick Tunnel on Daemon (port 4000)...');
+          const daemonStatus = await waitForDaemonEndpoints({
+            expectTunnel: true,
+            startedAtMs: daemonStartedAt,
+            timeoutMs: 18000,
+          });
+          if (daemonStatus?.tunnelUrl) {
+            tunnelUrl = daemonStatus.tunnelUrl;
+          } else {
+            await launchQuickTunnel(false);
+          }
         } else {
+          console.log(`Starting Cloudflare Quick Tunnel directly (port ${port}, Web-Only)...`);
           await launchQuickTunnel(false);
         }
         break;
@@ -1209,7 +1229,7 @@ async function main() {
       }
     }
 
-    if (tunnelUrl || funnelUrl) {
+    if (!webOnly && (tunnelUrl || funnelUrl)) {
       await publishEndpointsToNostr({
         pairId,
         sharedSecret,
@@ -1222,14 +1242,16 @@ async function main() {
       }).catch(() => {});
     }
 
-    writeDaemonStatus({
-      localUrl: lanUrl,
-      tailscaleUrl: funnelUrl || tailscaleUrl,
-      tunnelUrl: tunnelUrl || null,
-      connectionMode: modeMeta.connectionMode,
-      port,
-      apiKey,
-    });
+    if (!webOnly) {
+      writeDaemonStatus({
+        localUrl: lanUrl,
+        tailscaleUrl: funnelUrl || tailscaleUrl,
+        tunnelUrl: tunnelUrl || null,
+        connectionMode: modeMeta.connectionMode,
+        port,
+        apiKey,
+      });
+    }
 
     printSummaryBox({
       localUrl,
@@ -1273,7 +1295,7 @@ async function main() {
       console.log(`  Step 2: Scan the QR code (if blocked, allow port ${port} in Windows Firewall).\n`);
     }
 
-    printSecurityAndStopInstructions({ isForeground: true });
+    printSecurityAndStopInstructions({ isForeground: true, webOnly });
   });
 
   server.on('error', (err) => {

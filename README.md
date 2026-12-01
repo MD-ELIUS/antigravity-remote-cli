@@ -100,6 +100,7 @@ Choose the mode that fits your workflow:
 | `--local` | `false` | Skip interactive menu and start in Local LAN / Tailscale IP mode |
 | `--public-url <url>` | `PUBLIC_URL` | Public domain URL for Named Tunnel Pairing URL & QR code |
 | `--allow-sleep` | `false` | Allow the host PC to sleep while the server is running |
+| `--web-only` | `false` | Run only the Web UI & IDE server in the foreground without background Daemon (`port 4000`) |
 | `--no-ssh` | `false` | Skip automatic Windows OpenSSH Server setup |
 | `--no-qr` | `false` | Disable terminal QR code output |
 

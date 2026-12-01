@@ -132,6 +132,7 @@ export async function startTunnel(port, { timeoutMs = 20000, onUnexpectedExit } 
     let settled = false;
     let manuallyClosed = false;
     let timer;
+    let stderrTail = '';
 
     const child = spawn(
       binaryPath,
@@ -150,9 +151,12 @@ export async function startTunnel(port, { timeoutMs = 20000, onUnexpectedExit } 
       }
     };
 
-    const handleOutput = (chunk) => {
+    const handleOutput = (chunk, isErr = false) => {
       if (settled) return;
       const text = chunk.toString('utf8');
+      if (isErr) {
+        stderrTail = (stderrTail + text).slice(-600);
+      }
       const match = text.match(TUNNEL_URL_REGEX);
       if (match) {
         settled = true;
@@ -161,8 +165,8 @@ export async function startTunnel(port, { timeoutMs = 20000, onUnexpectedExit } 
       }
     };
 
-    child.stdout.on('data', handleOutput);
-    child.stderr.on('data', handleOutput);
+    child.stdout.on('data', (c) => handleOutput(c, false));
+    child.stderr.on('data', (c) => handleOutput(c, true));
 
     child.on('error', (err) => {
       if (settled) return;
@@ -175,7 +179,8 @@ export async function startTunnel(port, { timeoutMs = 20000, onUnexpectedExit } 
       if (!settled) {
         settled = true;
         cleanup();
-        reject(new Error(`cloudflared exited unexpectedly with code ${code}`));
+        const detail = stderrTail.trim().split(/\r?\n/).slice(-3).join(' | ');
+        reject(new Error(`cloudflared exited unexpectedly with code ${code}${detail ? `: ${detail}` : ''}`));
         return;
       }
       if (!manuallyClosed && typeof onUnexpectedExit === 'function') {
@@ -408,6 +413,7 @@ export async function startTailscaleFunnel(port, { timeoutMs = 20000, onUnexpect
     let settled = false;
     let manuallyClosed = false;
     let timer;
+    let stderrTail = '';
     let outputLog = '';
 
     const child = spawn(tailscaleBin, ['funnel', String(port)], {
