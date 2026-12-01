@@ -21,6 +21,12 @@ npm install -g antigravity-remote-cli
 ag-remote
 ```
 
+Or run **Web-Only mode** in the foreground (no background Daemon on port `4000`, stops completely on `Ctrl+C`):
+
+```bash
+ag-remote --web-only --tunnel
+```
+
 Or run directly without installing globally:
 
 ```bash
