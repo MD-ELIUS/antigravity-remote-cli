@@ -1,6 +1,6 @@
 {
   "name": "antigravity-remote-cli",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Remotely control Antigravity IDE from a mobile browser or native app via Playwright CDP, REST API, and optional Cloudflare Tunnel.",
   "type": "module",
   "main": "src/server.js",
