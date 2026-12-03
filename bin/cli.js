@@ -1383,9 +1383,6 @@ async function main() {
           return launchQuickTunnel(false, attempt + 1);
         }
         console.warn(`[Warning] Tunnel unavailable: ${err.message}`);
-        if (!isRestart) {
-          console.warn('Continuing with Local/LAN URLs.\n');
-        }
       }
     }
 
@@ -1520,12 +1517,49 @@ async function main() {
           });
           if (daemonStatus?.tunnelUrl) {
             tunnelUrl = daemonStatus.tunnelUrl;
+          } else if (daemonStatus?.tailscaleUrl && daemonStatus.tailscaleUrl.startsWith('https://')) {
+            funnelUrl = daemonStatus.tailscaleUrl;
           } else {
             await launchQuickTunnel(false);
           }
         } else {
           console.log(`Starting Cloudflare Quick Tunnel directly (port ${port}, Web-Only)...`);
           await launchQuickTunnel(false);
+        }
+
+        if (!tunnelUrl && !funnelUrl) {
+          console.warn('\x1b[33m[Fallback]\x1b[0m Cloudflare Quick Tunnel failed. Trying Tailscale Funnel...');
+          if (!webOnly) {
+            const funnelStatus = await waitForDaemonEndpoints({
+              expectFunnel: true,
+              startedAtMs: daemonStartedAt,
+              timeoutMs: 8000,
+            });
+            if (funnelStatus?.tailscaleUrl && funnelStatus.tailscaleUrl.startsWith('https://')) {
+              funnelUrl = funnelStatus.tailscaleUrl;
+            }
+          }
+          if (!funnelUrl) {
+            try {
+              tunnelHandle = await startTailscaleFunnel(port, {
+                onUnexpectedExit: (code, detail) => {
+                  if (isShuttingDown) return;
+                  console.warn(
+                    `\n\x1b[33m[Warning] Tailscale Funnel exited unexpectedly (code ${code}).${detail ? ` Output: ${detail}` : ''} Restarting in 3 seconds...\x1b[0m`
+                  );
+                  setTimeout(() => {
+                    if (!isShuttingDown) {
+                      launchTailscaleFunnel(true);
+                    }
+                  }, 3000).unref();
+                },
+              });
+              funnelUrl = tunnelHandle.url;
+            } catch (err) {
+              console.warn(`[Warning] Tailscale Funnel unavailable: ${err.message}`);
+              console.warn('Continuing with Local/LAN URLs.\n');
+            }
+          }
         }
         break;
       } else {

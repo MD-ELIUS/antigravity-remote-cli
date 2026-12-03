@@ -484,12 +484,22 @@ export async function runDaemonServer({
         });
         tailscaleUrl = tunnelHandle.url;
       } else if (useTunnel) {
-        tunnelHandle = await startTunnel(daemonPort, {
-          onUnexpectedExit: () => {
-            if (!shuttingDown) setTimeout(() => initTunnelsWithRetry(1), 4000).unref();
-          },
-        });
-        tunnelUrl = tunnelHandle.url;
+        try {
+          tunnelHandle = await startTunnel(daemonPort, {
+            onUnexpectedExit: () => {
+              if (!shuttingDown) setTimeout(() => initTunnelsWithRetry(1), 4000).unref();
+            },
+          });
+          tunnelUrl = tunnelHandle.url;
+        } catch {
+          // Fallback to Tailscale Funnel if Cloudflare Quick Tunnel fails (e.g. 429 rate limit)
+          tunnelHandle = await startTailscaleFunnel(daemonPort, {
+            onUnexpectedExit: () => {
+              if (!shuttingDown) setTimeout(() => initTunnelsWithRetry(1), 4000).unref();
+            },
+          });
+          tailscaleUrl = tunnelHandle.url;
+        }
       }
       await publishCurrentEndpoints();
     } catch {
