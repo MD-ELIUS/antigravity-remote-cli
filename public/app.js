@@ -5,13 +5,16 @@ const STORAGE_THEME = 'antigravity_remote_theme';
 const STORAGE_SNIPPETS = 'antigravity_remote_snippets';
 const DEFAULT_SNIPPETS = ['Fix lint & build errors', 'Summarize recent changes', 'Write unit tests'];
 
+let shouldStartOtpPairing = false;
 (function bootstrapQueryParams() {
   const params = new URLSearchParams(window.location.search);
   const srv = params.get('server');
   const key = params.get('key');
+  const pair = params.get('pair');
   let changed = false;
   if (srv) { localStorage.setItem(STORAGE_SERVER, srv.replace(/\/+$/, '')); changed = true; }
   if (key) { localStorage.setItem(STORAGE_KEY, key); changed = true; }
+  if (pair === '1') { shouldStartOtpPairing = true; changed = true; }
   if (changed) window.history.replaceState({}, document.title, window.location.pathname);
 })();
 
@@ -200,6 +203,9 @@ async function apiFetch(path, options = {}) {
   }
   const data = await parseJsonResponse(res);
   if (!res.ok || data.ok === false) {
+    if (res.status === 401 && data.revoked) {
+      handleSessionRevoked(data.error || 'Session revoked by host PC.');
+    }
     throw new Error(formatFriendlyError(res.status, data.error || ''));
   }
   return data;
@@ -999,7 +1005,7 @@ apiKeyInput.addEventListener('change', () => { checkHealth(); loadUnifiedProject
 settingsToggleBtn.onclick = () => apiKeyDrawer.classList.toggle('hidden');
 toggleKeyBtn.onclick = () => { const h = apiKeyInput.type === 'password'; apiKeyInput.type = h ? 'text' : 'password'; toggleKeyBtn.textContent = h ? 'Hide' : 'Show'; };
 statusBadge.onclick = () => { checkHealth(); loadUnifiedProjects(); loadModels(); if (!wsSocket) connectWebSocket(); };
-folderBarBtn.onclick = () => { $('browseModal').classList.remove('hidden'); loadBrowseDir(curBrowseDir || activeProjectsDirPath); };
+folderBarBtn.onclick = () => { $('browseModal').classList.remove('hidden'); loadBrowseDir(activeProjectsDirPath || curBrowseDir); };
 closeWindowBtn.onclick = async () => {
   if (!activeWindowTitle) return;
   const ok = await openDialog({ title: 'Close Window', message: `Close Antigravity window "${activeWindowTitle}"?`, confirmLabel: 'Close Window', danger: true });
@@ -1173,7 +1179,13 @@ function connectWebSocket() {
     };
     wsSocket.onclose = (ev) => {
       wsSocket = null;
-      if (ev.code === 4001) { setWsStatus('polling'); return; }
+      if (ev.code === 4001) {
+        setWsStatus('polling');
+        if (/revoked/i.test(ev.reason || '')) {
+          handleSessionRevoked('Session revoked by host PC. Please pair again.');
+        }
+        return;
+      }
       setWsStatus('reconnecting');
       clearTimeout(wsReconnectTimer);
       wsReconnectTimer = setTimeout(() => { wsRetryMs = Math.min(15000, wsRetryMs * 2); connectWebSocket(); }, wsRetryMs);
@@ -1182,7 +1194,143 @@ function connectWebSocket() {
   } catch { setWsStatus('polling'); }
 }
 
-checkHealth();
-loadUnifiedProjects();
-loadModels();
-connectWebSocket();
+// 2-Step OTP Pairing Flow
+let activeChallengeId = '';
+let otpCooldownTimer = null;
+
+function detectBrowserDeviceName() {
+  const ua = navigator.userAgent || '';
+  const browser = /Edg/i.test(ua) ? 'Edge' : /Chrome/i.test(ua) ? 'Chrome' : /Firefox/i.test(ua) ? 'Firefox' : /Safari/i.test(ua) ? 'Safari' : 'Browser';
+  const osName = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'Mac' : 'Web';
+  return `${browser} (${osName})`;
+}
+
+function showOtpError(msg = '') {
+  const el = $('otpErrorText');
+  el.textContent = msg;
+  el.classList.toggle('hidden', !msg);
+}
+
+function startOtpCooldown(sec = 15) {
+  clearInterval(otpCooldownTimer);
+  const btn = $('otpResendBtn');
+  let left = sec;
+  btn.disabled = true;
+  btn.textContent = `Resend (${left}s)`;
+  otpCooldownTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(otpCooldownTimer);
+      btn.disabled = false;
+      btn.textContent = 'Resend Code';
+    } else {
+      btn.textContent = `Resend (${left}s)`;
+    }
+  }, 1000);
+}
+
+async function requestOtpChallenge() {
+  showOtpError('');
+  const deviceName = ($('otpDeviceInput').value || detectBrowserDeviceName()).trim();
+  $('otpDeviceInput').value = deviceName;
+  try {
+    const res = await fetch(apiUrl('/api/pair/request'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceName, clientType: 'web' }),
+    });
+    const data = await parseJsonResponse(res);
+    if (!res.ok || !data.ok) {
+      if (data.cooldownSec) startOtpCooldown(data.cooldownSec);
+      showOtpError(data.error || 'Failed to request pairing code.');
+      return;
+    }
+    activeChallengeId = data.challengeId;
+    $('otpStatusMsg').textContent = `Code sent to your PC terminal (expires in ${data.expiresInSec || 120}s).`;
+    startOtpCooldown(15);
+    $('otpCodeInput').focus();
+  } catch (err) {
+    showOtpError(err.message || 'Unable to reach PC server.');
+  }
+}
+
+async function submitOtpVerification() {
+  const code = ($('otpCodeInput').value || '').replace(/\D+/g, '').trim();
+  if (code.length !== 6) {
+    showOtpError('Enter the 6-digit numeric code.');
+    $('otpCodeInput').focus();
+    return;
+  }
+  if (!activeChallengeId) {
+    await requestOtpChallenge();
+    return;
+  }
+  showOtpError('');
+  setButtonLoading($('otpVerifyBtn'), true, 'Verifying...', 'Verify & Pair');
+  try {
+    const res = await fetch(apiUrl('/api/pair/verify'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challengeId: activeChallengeId, code }),
+    });
+    const data = await parseJsonResponse(res);
+    if (!res.ok || !data.ok || !data.token) {
+      showOtpError(data.error || 'Incorrect pairing code.');
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY, data.token);
+    apiKeyInput.value = data.token;
+    $('otpPairModal').classList.add('hidden');
+    $('otpCodeInput').value = '';
+    activeChallengeId = '';
+    clearInterval(otpCooldownTimer);
+    showToast(`Paired as ${data.deviceName || 'Web Device'}`);
+    checkHealth();
+    loadUnifiedProjects();
+    loadModels();
+    connectWebSocket();
+  } catch (err) {
+    showOtpError(err.message || 'Verification failed.');
+  } finally {
+    setButtonLoading($('otpVerifyBtn'), false, 'Verifying...', 'Verify & Pair');
+  }
+}
+
+function openOtpPairingModal(reasonText = '') {
+  if (reasonText) $('otpStatusMsg').textContent = reasonText;
+  if (!$('otpDeviceInput').value) $('otpDeviceInput').value = detectBrowserDeviceName();
+  $('otpCodeInput').value = '';
+  $('otpPairModal').classList.remove('hidden');
+  requestOtpChallenge();
+}
+
+function handleSessionRevoked(msg) {
+  localStorage.removeItem(STORAGE_KEY);
+  apiKeyInput.value = '';
+  if (wsSocket) { try { wsSocket.close(); } catch { } wsSocket = null; }
+  setStatus('error', 'Revoked');
+  if ($('otpPairModal').classList.contains('hidden')) {
+    openOtpPairingModal(msg || 'Your session was revoked from the host PC. Enter a new code to pair.');
+  }
+}
+
+$('otpResendBtn').onclick = () => requestOtpChallenge();
+$('otpVerifyBtn').onclick = () => submitOtpVerification();
+$('otpCodeInput').onkeydown = (e) => { if (e.key === 'Enter') submitOtpVerification(); };
+$('otpCodeInput').oninput = () => {
+  $('otpCodeInput').value = $('otpCodeInput').value.replace(/\D+/g, '').slice(0, 6);
+};
+$('otpUseKeyBtn').onclick = () => {
+  $('otpPairModal').classList.add('hidden');
+  apiKeyDrawer.classList.remove('hidden');
+  apiKeyInput.focus();
+};
+
+if (shouldStartOtpPairing || !getApiKey()) {
+  openOtpPairingModal();
+} else {
+  checkHealth();
+  loadUnifiedProjects();
+  loadModels();
+  connectWebSocket();
+}

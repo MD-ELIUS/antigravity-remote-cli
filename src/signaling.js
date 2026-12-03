@@ -320,7 +320,8 @@ export function buildMobilePairingPayload({
   pairId,
   sharedSecret,
   nostrPrivKey = null,
-  apiKey,
+  apiKey = null,
+  requiresOtp = false,
   relays = DEFAULT_NOSTR_RELAYS,
   tunnelUrl = null,
   funnelUrl = null,
@@ -330,11 +331,13 @@ export function buildMobilePairingPayload({
   const pubkey = nostrPrivKey ? getPublicKeyHex(nostrPrivKey) : undefined;
   const bestUrl = funnelUrl || tunnelUrl || tailscaleUrl || localUrl || undefined;
   return JSON.stringify({
+    protocolVersion: 2,
     pairId,
     secret: sharedSecret,
     sharedSecret,
     ...(pubkey ? { pubkey } : {}),
-    apiKey,
+    ...(requiresOtp ? { requiresOtp: true } : {}),
+    ...(apiKey && !requiresOtp ? { apiKey } : {}),
     relays,
     ...(bestUrl ? { url: bestUrl } : {}),
     ...(tunnelUrl ? { tunnelUrl } : {}),

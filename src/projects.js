@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { exec, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
-import { detectIdeExecutable, extractCdpPort } from './launcher.js';
+import { detectIdeExecutable, extractCdpPort, isCdpReachable } from './launcher.js';
 
 const execAsync = promisify(exec);
 
@@ -106,7 +106,7 @@ export async function listProjects(projectsDir) {
   return [...projects, ...subdirs];
 }
 
-function launchIdeOnPath(targetDir, { idePath, cdpUrl }) {
+async function launchIdeOnPath(targetDir, { idePath, cdpUrl }) {
   const executable = detectIdeExecutable(idePath);
   if (!executable) {
     const err = new Error(
@@ -117,7 +117,12 @@ function launchIdeOnPath(targetDir, { idePath, cdpUrl }) {
   }
 
   const port = extractCdpPort(cdpUrl);
-  const child = spawn(executable, ['-r', `--remote-debugging-port=${port}`, targetDir], {
+  const cdpUp = await isCdpReachable(cdpUrl).catch(() => false);
+  const args = cdpUp
+    ? ['--reuse-window', targetDir]
+    : ['--reuse-window', `--remote-debugging-port=${port}`, targetDir];
+
+  const child = spawn(executable, args, {
     detached: true,
     windowsHide: true,
     stdio: 'ignore',
@@ -139,7 +144,7 @@ export async function openProject(projectsDir, projectPath = '.', { idePath, cdp
     throw err;
   }
 
-  const { executable, cdpPort } = launchIdeOnPath(resolved, { idePath, cdpUrl });
+  const { executable, cdpPort } = await launchIdeOnPath(resolved, { idePath, cdpUrl });
   return { ok: true, project: resolved, executable, cdpPort };
 }
 
@@ -317,7 +322,7 @@ export async function openFolder(folderPath, { idePath, cdpUrl }) {
     throw err;
   }
 
-  const { executable, cdpPort } = launchIdeOnPath(resolved, { idePath, cdpUrl });
+  const { executable, cdpPort } = await launchIdeOnPath(resolved, { idePath, cdpUrl });
   return {
     ok: true,
     folderPath: resolved,
@@ -351,6 +356,7 @@ export async function runTerminalCommand(projectsDir, command, cwdPath = '.', pr
       cwd,
       timeout: TERMINAL_TIMEOUT_MS,
       maxBuffer: 1024 * 1024,
+      env: { ...process.env, AG_REMOTE_CLIENT_TERMINAL: '1' },
       ...(process.platform === 'win32' ? { shell: 'powershell.exe' } : {}),
     });
     return {

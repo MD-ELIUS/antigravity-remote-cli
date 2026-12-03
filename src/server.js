@@ -1,5 +1,6 @@
 import os from 'node:os';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -9,7 +10,17 @@ import express from 'express';
 import cors from 'cors';
 import { WebSocketServer } from 'ws';
 
-import { createRateLimitedAuth, getClientIp } from './auth.js';
+import {
+  createRateLimitedAuth,
+  createOtpPairingManager,
+  DEFAULT_SESSIONS_FILE,
+  loadSessions,
+  loadBlockedHistory,
+  clearBlockedHistory,
+  getClientIp,
+  extractApiKeyFromRequest,
+  timingSafeEqualStr,
+} from './auth.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -39,21 +50,84 @@ import {
   resolveSafePath,
 } from './projects.js';
 import { isCdpReachable } from './launcher.js';
+import { saveConfigFields } from './signaling.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
+const CLI_VERSION = (() => {
+  try {
+    return JSON.parse(fsSync.readFileSync(path.resolve(__dirname, '../package.json'), 'utf8')).version || '1.3.0';
+  } catch {
+    return '1.3.0';
+  }
+})();
+const PROTOCOL_VERSION = 2;
 
 const asyncHandler = (fn) => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next);
 };
 
-export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.', idePath }) {
+function isLocalhostIp(ip) {
+  const s = String(ip || '').trim();
+  return s === '127.0.0.1' || s === '::1' || s === '::ffff:127.0.0.1' || s === 'localhost';
+}
+
+export function createServer({
+  apiKey,
+  cdpUrl,
+  projectsDir,
+  defaultProject = '.',
+  idePath,
+  sessionsFile = DEFAULT_SESSIONS_FILE,
+  onNewChallenge = null,
+}) {
   const app = express();
-  const auth = createRateLimitedAuth(apiKey);
+  const auth = createRateLimitedAuth(apiKey, { sessionsFile });
+  const otpManager = createOtpPairingManager({
+    sessionsFile,
+    onNewChallenge:
+      onNewChallenge ||
+      (({ code, deviceName, clientType, ip, expiresInSec }) => {
+        console.log('\n\x1b[33m==================================================\x1b[0m');
+        console.log(`\x1b[1m[PAIRING REQUEST]\x1b[0m ${deviceName} (${clientType}) from ${ip}`);
+        console.log(`\x1b[32m\x1b[1mOne-Time Code: ${code}\x1b[0m  (expires in ${expiresInSec}s)`);
+        console.log('\x1b[33m==================================================\x1b[0m\n');
+      }),
+  });
   app.locals.auth = auth;
+  app.locals.otpManager = otpManager;
   let activeProjectsDir = path.resolve(projectsDir);
   let activeDefaultProject = defaultProject;
+
+  async function syncActiveDirWithIdeWindow() {
+    try {
+      const wins = await listWindows(cdpUrl);
+      if (!Array.isArray(wins) || !wins.length) return;
+      const rawTitle = String(wins[0]?.title || '').replace(/^\[\d+\]\s*/, '').trim();
+      const parts = rawTitle.split(/\s+[-—|]\s+/).map((p) => p.trim()).filter(Boolean);
+      if (parts.length > 1 && /antigravity/i.test(parts[parts.length - 1])) parts.pop();
+      const folderName = parts.length >= 2 ? parts[parts.length - 1] : (parts[0] || '');
+      if (!folderName || folderName.toLowerCase() === path.basename(activeProjectsDir).toLowerCase()) return;
+
+      const candidates = [
+        path.join(path.dirname(activeProjectsDir), folderName),
+        path.join(activeProjectsDir, folderName),
+        path.join(os.homedir(), 'Projects', folderName),
+        path.join(os.homedir(), folderName),
+      ];
+      for (const c of candidates) {
+        if (fsSync.existsSync(c) && fsSync.statSync(c).isDirectory()) {
+          activeProjectsDir = c;
+          activeDefaultProject = '.';
+          saveConfigFields({ lastProjectsDir: activeProjectsDir });
+          return;
+        }
+      }
+    } catch {
+      // Ignore CDP unavailability
+    }
+  }
 
   app.use(cors());
   app.use(express.json({ limit: '20mb' }));
@@ -61,16 +135,86 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
   // Serve standalone-ready mobile web UI
   app.use(express.static(PUBLIC_DIR));
 
-  // Protect all /api/* routes with Authorization: Bearer <apiKey> / x-api-key + rate limiting
+  // Public 2-Step Pairing endpoints (rate-limited, RAM-only OTP)
+  app.post('/api/pair/request', (req, res) => {
+    const ip = getClientIp(req);
+    const { deviceName, clientType } = req.body || {};
+    const result = otpManager.requestChallenge({ deviceName, clientType, ip });
+    if (!result.ok) {
+      return res.status(result.status || 429).json(result);
+    }
+    return res.json(result);
+  });
+
+  app.post('/api/pair/verify', (req, res) => {
+    const ip = getClientIp(req);
+    const { challengeId, code } = req.body || {};
+    const result = otpManager.verifyChallenge({ challengeId, code, ip });
+    if (!result.ok) {
+      return res.status(result.status || 401).json(result);
+    }
+    return res.json(result);
+  });
+
+  // Localhost + Master Key only: lets `ag-remote code` read pending RAM OTP in daemon mode
+  app.get('/api/internal/pair-code', (req, res) => {
+    const ip = req.socket?.remoteAddress || req.ip || '';
+    const token = extractApiKeyFromRequest(req);
+    if (!isLocalhostIp(ip) || !timingSafeEqualStr(token, apiKey)) {
+      return res.status(403).json({ ok: false, error: 'Forbidden' });
+    }
+    return res.json({
+      ok: true,
+      pending: otpManager.getActiveChallengeForLocalDisplay(),
+    });
+  });
+
+  app.get('/api/internal/blocked-ips', (req, res) => {
+    const ip = req.socket?.remoteAddress || req.ip || '';
+    const token = extractApiKeyFromRequest(req);
+    if (!isLocalhostIp(ip) || !timingSafeEqualStr(token, apiKey)) {
+      return res.status(403).json({ ok: false, error: 'Forbidden' });
+    }
+    const active = [...auth.getLockedIps(), ...otpManager.getLockedIps()];
+    return res.json({ ok: true, active, history: loadBlockedHistory() });
+  });
+
+  app.post('/api/internal/unblock-ip', (req, res) => {
+    const ip = req.socket?.remoteAddress || req.ip || '';
+    const token = extractApiKeyFromRequest(req);
+    if (!isLocalhostIp(ip) || !timingSafeEqualStr(token, apiKey)) {
+      return res.status(403).json({ ok: false, error: 'Forbidden' });
+    }
+    const targetIp = String(req.body?.ip || '').trim();
+    if (!targetIp) return res.status(400).json({ ok: false, error: 'ip is required.' });
+    const a = auth.unblockIp(targetIp);
+    const b = otpManager.unblockIp(targetIp);
+    return res.json({ ok: true, unblocked: a || b, ip: targetIp });
+  });
+
+  app.post('/api/internal/clear-blocked-history', (req, res) => {
+    const ip = req.socket?.remoteAddress || req.ip || '';
+    const token = extractApiKeyFromRequest(req);
+    if (!isLocalhostIp(ip) || !timingSafeEqualStr(token, apiKey)) {
+      return res.status(403).json({ ok: false, error: 'Forbidden' });
+    }
+    clearBlockedHistory();
+    return res.json({ ok: true });
+  });
+
+  // Protect all remaining /api/* routes with Master Key or Device Session Token + rate limiting
   app.use('/api', auth.middleware);
 
   app.get(
     '/api/health',
     asyncHandler(async (req, res) => {
       const cdpReachable = await isCdpReachable(cdpUrl);
+      if (cdpReachable) await syncActiveDirWithIdeWindow();
       res.json({
         ok: true,
         server: 'running',
+        cliVersion: CLI_VERSION,
+        protocolVersion: PROTOCOL_VERSION,
         cdp: {
           reachable: cdpReachable,
           url: cdpUrl,
@@ -104,6 +248,7 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
   app.get(
     '/api/projects',
     asyncHandler(async (req, res) => {
+      await syncActiveDirWithIdeWindow();
       const projects = await listProjects(activeProjectsDir);
       res.json({
         ok: true,
@@ -148,6 +293,7 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
       const result = await openFolder(targetPath, { idePath, cdpUrl });
       activeProjectsDir = result.folderPath;
       activeDefaultProject = '.';
+      saveConfigFields({ lastProjectsDir: activeProjectsDir });
       res.json({
         ...result,
         cwd: activeProjectsDir,
@@ -164,6 +310,7 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
       const result = await openFolder(folderPath, { idePath, cdpUrl });
       activeProjectsDir = result.folderPath;
       activeDefaultProject = '.';
+      saveConfigFields({ lastProjectsDir: activeProjectsDir });
       res.json({ ...result, projectsDir: activeProjectsDir, defaultProject: activeDefaultProject });
     })
   );
@@ -597,14 +744,32 @@ export function createServer({ apiKey, cdpUrl, projectsDir, defaultProject = '.'
  * Attach an authenticated WebSocket server at /ws to broadcast live chat updates
  * only when at least one client is connected and chat content changes.
  */
-export function attachWebSocketServer(httpServer, { apiKey, cdpUrl }) {
+export function attachWebSocketServer(httpServer, { apiKey, cdpUrl, sessionsFile = DEFAULT_SESSIONS_FILE }) {
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
-  const auth = createRateLimitedAuth(apiKey);
+  const auth = createRateLimitedAuth(apiKey, { sessionsFile });
   let pollTimer = null;
   const lastHashByWindow = new Map();
 
+  function disconnectRevokedClients() {
+    if (wss.clients.size === 0) return;
+    let sessions = null;
+    for (const client of wss.clients) {
+      if (!client.sessionId || client.readyState !== 1) continue;
+      if (!sessions) sessions = loadSessions(sessionsFile);
+      const s = sessions.find((item) => item.id === client.sessionId);
+      if (!s || s.revoked || (s.expiresAt && Date.now() >= Date.parse(s.expiresAt))) {
+        try {
+          client.close(4001, 'Session revoked');
+        } catch {
+          // Ignore already-closed socket
+        }
+      }
+    }
+  }
+
   async function pollAndBroadcast() {
     try {
+      disconnectRevokedClients();
       if (wss.clients.size === 0) return;
 
       const groups = new Map();
@@ -672,6 +837,7 @@ export function attachWebSocketServer(httpServer, { apiKey, cdpUrl }) {
         ws.close(4001, check.locked ? 'Rate limited' : 'Unauthorized');
         return;
       }
+      ws.sessionId = check.sessionId || null;
     } catch {
       ws.close(4001, 'Unauthorized');
       return;

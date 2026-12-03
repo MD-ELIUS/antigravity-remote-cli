@@ -30,6 +30,14 @@ import {
   publishEndpointsToNostr,
 } from '../src/signaling.js';
 import {
+  loadSessions,
+  revokeSessionById,
+  revokeAllSessions,
+  clearRevokedSessions,
+  loadBlockedHistory,
+  clearBlockedHistory,
+} from '../src/auth.js';
+import {
   startDaemon,
   stopDaemon,
   stopMainServerOnly,
@@ -94,36 +102,48 @@ function printDualQrCodes({
   endpoints = {},
   showAppQr = true,
   showWebQr = true,
+  noOtp = false,
   label = 'Web Browser URL',
 }) {
   const cleanBase = directBaseUrl ? directBaseUrl.replace(/\/+$/, '') : '';
-  const directPairingUrl = cleanBase ? `${cleanBase}/?key=${encodeURIComponent(identity.apiKey)}` : '';
+  const directPairingUrl = cleanBase
+    ? (noOtp ? `${cleanBase}/?key=${encodeURIComponent(identity.apiKey)}` : `${cleanBase}/?pair=1`)
+    : '';
 
   if (showAppQr) {
     const mobilePayload = buildMobilePairingPayload({
       pairId: identity.pairId,
       sharedSecret: identity.sharedSecret,
       nostrPrivKey: identity.nostrPrivKey,
-      apiKey: identity.apiKey,
+      apiKey: noOtp ? identity.apiKey : null,
+      requiresOtp: !noOtp,
       tunnelUrl: endpoints.tunnelUrl || null,
       funnelUrl: endpoints.funnelUrl || null,
       localUrl: endpoints.localUrl || null,
       tailscaleUrl: endpoints.tailscaleUrl || null,
     });
     console.log('\n\x1b[36m[QR 1] Mobile App Pairing QR (E2EE Nostr Always-On):\x1b[0m');
-    console.log('  Scan with Antigravity Remote Android app (survives reboots & URL rotations).');
+    console.log(
+      noOtp
+        ? '  Scan with Antigravity Remote Android app (direct key mode).'
+        : '  Scan with Antigravity Remote Android app, then enter the 6-digit OTP printed here.'
+    );
     console.log('  Download APK: https://github.com/MD-ELIUS/antigravity-remote-android/releases/latest/download/antigravity-remote-android.apk');
     qrcode.generate(mobilePayload, { small: true });
     console.log(`  Pair ID: ${identity.pairId.slice(0, 12)}...`);
   }
 
   if (showWebQr && directPairingUrl) {
-    console.log('\n\x1b[32m[QR 2] Web Browser Direct QR (No App Needed):\x1b[0m');
-    console.log('  Scan with phone camera to open the Web UI immediately in any browser.');
+    console.log('\n\x1b[32m[QR 2] Web Browser Pairing QR (No App Needed):\x1b[0m');
+    console.log(
+      noOtp
+        ? '  Scan with phone camera to open the Web UI immediately in any browser.'
+        : '  Scan with phone camera, then enter the 6-digit OTP printed in this PC terminal.'
+    );
     qrcode.generate(directPairingUrl, { small: true });
     console.log(`  ${label}: ${directPairingUrl}`);
   } else if (showWebQr && !directPairingUrl) {
-    console.log('\n\x1b[33m[QR 2] Web Browser Direct QR unavailable (no active URL yet).\x1b[0m');
+    console.log('\n\x1b[33m[QR 2] Web Browser Pairing QR unavailable (no active URL yet).\x1b[0m');
   }
   console.log('');
 }
@@ -180,8 +200,12 @@ function printDaemonEndpointsAndQr(identity, status = readDaemonStatus(), extraA
     },
     showAppQr,
     showWebQr,
+    noOtp: extraArgs.includes('--no-otp'),
   });
   printSecurityAndStopInstructions({ isForeground: false });
+  if (!extraArgs.includes('--no-otp')) {
+    console.log('\x1b[36m[OTP Pairing]\x1b[0m After scanning QR on your phone, run \x1b[1mag-remote code\x1b[0m to see the 6-digit code.\n');
+  }
 }
 
 const DIRECT_MODE_SUBCMDS = new Set([
@@ -196,6 +220,231 @@ const rawSubcmd = process.argv[2];
 const isDirectModeSubcmd = DIRECT_MODE_SUBCMDS.has(rawSubcmd);
 const subcmd = isDirectModeSubcmd ? 'start' : rawSubcmd;
 
+function formatAgo(isoStr) {
+  if (!isoStr) return 'unknown';
+  const sec = Math.max(0, Math.floor((Date.now() - Date.parse(isoStr)) / 1000));
+  if (sec < 60) return `${sec}s ago`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+  return `${Math.floor(sec / 86400)}d ago`;
+}
+
+function selectArrowMenu(items, title = '') {
+  return new Promise((resolve) => {
+    if (title) console.log(`\n\x1b[1m${title}\x1b[0m\n`);
+    let selected = 0;
+    const totalLines = items.length + 2;
+    let renderedOnce = false;
+    const CYAN_BOLD = '\x1b[1;36m';
+    const GREEN_BOLD = '\x1b[1;32m';
+    const DIM = '\x1b[2m';
+    const RESET = '\x1b[0m';
+
+    function render() {
+      if (renderedOnce) process.stdout.write(`\x1b[${totalLines}A`);
+      renderedOnce = true;
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const isSel = i === selected;
+        const prefix = isSel ? `${GREEN_BOLD}❯${RESET}` : ' ';
+        const num = `${i + 1})`;
+        const label = isSel ? `${CYAN_BOLD}${num} ${it.label}${RESET}` : `${num} ${it.label}`;
+        const desc = it.desc ? ` ${DIM}${it.desc}${RESET}` : '';
+        process.stdout.write(`\x1b[2K${prefix} ${label}${desc}\n`);
+      }
+      process.stdout.write('\x1b[2K\n');
+      process.stdout.write(`\x1b[2K${DIM}Use ↑/↓ arrows, Enter to select, Esc/Ctrl+C to exit${RESET}\n`);
+    }
+
+    function cleanup() {
+      process.stdin.removeListener('keypress', onKeypress);
+      if (process.stdin.isTTY) process.stdin.setRawMode(false);
+      process.stdout.write('\x1b[?25h');
+    }
+
+    function onKeypress(str, key = {}) {
+      if ((key.ctrl && key.name === 'c') || key.name === 'escape') {
+        cleanup();
+        resolve(-1);
+        return;
+      }
+      if (key.name === 'up') {
+        selected = (selected - 1 + items.length) % items.length;
+        render();
+      } else if (key.name === 'down') {
+        selected = (selected + 1) % items.length;
+        render();
+      } else if (/^[1-9]$/.test(str || '') && Number(str) <= items.length) {
+        selected = Number(str) - 1;
+        render();
+        cleanup();
+        resolve(selected);
+      } else if (key.name === 'return' || key.name === 'enter') {
+        cleanup();
+        resolve(selected);
+      }
+    }
+
+    readline.emitKeypressEvents(process.stdin);
+    if (process.stdin.isTTY) process.stdin.setRawMode(true);
+    process.stdout.write('\x1b[?25l');
+    process.stdin.resume();
+    render();
+    process.stdin.on('keypress', onKeypress);
+  });
+}
+
+async function runInteractiveSessionsMenu() {
+  if (!process.stdin.isTTY) {
+    const list = loadSessions();
+    if (!list.length) {
+      console.log('No paired devices found.');
+      return;
+    }
+    console.table(
+      list.map((s) => ({
+        ID: s.id,
+        Device: s.deviceName,
+        Type: s.clientType,
+        IP: s.ip,
+        LastSeen: formatAgo(s.lastSeenAt),
+        Status: s.revoked ? 'REVOKED' : 'ACTIVE',
+      }))
+    );
+    return;
+  }
+
+  while (true) {
+    const list = loadSessions();
+    if (!list.length) {
+      console.log('\nNo paired devices found in ~/.antigravity-remote/sessions.json.\n');
+      return;
+    }
+    const items = [
+      ...list.map((s) => ({
+        label: `${s.deviceName} (${s.clientType})`.padEnd(32),
+        desc: `${s.revoked ? '\x1b[31mREVOKED\x1b[0m' : '\x1b[32mACTIVE\x1b[0m'} · ${formatAgo(s.lastSeenAt)} · ${s.id}`,
+      })),
+      { label: 'Clear Revoked', desc: '(Remove revoked entries from list)' },
+      { label: '\x1b[31mRevoke All Sessions\x1b[0m', desc: '(Block all paired devices)' },
+      { label: 'Exit', desc: '(Close sessions menu)' },
+    ];
+    const idx = await selectArrowMenu(items, 'Paired Device Sessions:');
+    if (idx < 0 || idx === list.length + 2) {
+      console.log('');
+      return;
+    }
+    if (idx === list.length) {
+      const cleared = clearRevokedSessions();
+      console.log(`\n\x1b[32m✓ Removed ${cleared} revoked session(s).\x1b[0m`);
+      continue;
+    }
+    if (idx === list.length + 1) {
+      const count = revokeAllSessions();
+      console.log(`\n\x1b[32m✓ Revoked ${count} active session(s).\x1b[0m`);
+      continue;
+    }
+
+    const s = list[idx];
+    console.log('\n\x1b[36m--- Device Session Details ---\x1b[0m');
+    console.log(`  Session ID:   ${s.id}`);
+    console.log(`  Device Name:  ${s.deviceName}`);
+    console.log(`  Client Type:  ${s.clientType}`);
+    console.log(`  IP Address:   ${s.ip || 'unknown'}`);
+    console.log(`  Paired At:    ${s.createdAt}`);
+    console.log(`  Last Seen:    ${s.lastSeenAt} (${formatAgo(s.lastSeenAt)})`);
+    console.log(`  Status:       ${s.revoked ? `\x1b[31mREVOKED\x1b[0m (${s.revokedAt || ''})` : '\x1b[32mACTIVE\x1b[0m'}`);
+
+    if (s.revoked) {
+      await selectArrowMenu([{ label: 'Back to sessions list', desc: '' }], 'This session is already revoked:');
+      continue;
+    }
+
+    const actionIdx = await selectArrowMenu(
+      [
+        { label: '\x1b[31mRevoke Access\x1b[0m', desc: '(Immediately block this device)' },
+        { label: 'Not Revoke (Keep Active)', desc: '(Return to list without changes)' },
+      ],
+      'Choose action for this device:'
+    );
+    if (actionIdx === 0) {
+      revokeSessionById(s.id);
+      console.log(`\n\x1b[32m✓ Revoked session ${s.id} (${s.deviceName}).\x1b[0m`);
+    }
+  }
+}
+
+async function fetchLocalInternal(apiKey, endpoint, options = {}) {
+  for (const p of [DEFAULT_SERVER_PORT, DEFAULT_DAEMON_PORT]) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${p}${endpoint}`, {
+        ...options,
+        headers: {
+          ...(options.headers || {}),
+          Authorization: `Bearer ${apiKey}`,
+        },
+      });
+      if (!res.ok) continue;
+      return await res.json();
+    } catch {
+      // try next port
+    }
+  }
+  return null;
+}
+
+async function fetchLocalPendingCode(apiKey) {
+  const data = await fetchLocalInternal(apiKey, '/api/internal/pair-code');
+  return data?.pending || null;
+}
+
+async function runBlockedIpsCommand(apiKey) {
+  const live = await fetchLocalInternal(apiKey, '/api/internal/blocked-ips');
+  const active = live?.active || [];
+  const history = live?.history || loadBlockedHistory();
+
+  console.log('\n\x1b[36m--- Currently Blocked IPs (Active 5m Lock) ---\x1b[0m');
+  if (!active.length) {
+    console.log('  None (no IPs currently locked).');
+  } else {
+    active.forEach((a, i) => {
+      console.log(`  ${i + 1}) \x1b[31m${a.ip}\x1b[0m · ${a.reason} · ${a.remainingSec}s remaining`);
+    });
+  }
+
+  console.log('\n\x1b[33m--- Recent Lock History (Last 50) ---\x1b[0m');
+  if (!history.length) {
+    console.log('  No lock events recorded yet.\n');
+  } else {
+    history.slice(0, 15).forEach((h, i) => {
+      console.log(`  ${i + 1}) ${h.ip} · ${h.reason} · ${formatAgo(h.blockedAt)} (${h.blockedAt})`);
+    });
+    console.log('');
+  }
+
+  if (!process.stdin.isTTY || (!active.length && !history.length)) return;
+
+  const menu = [
+    ...active.map((a) => ({ label: `Unblock ${a.ip}`, desc: `(${a.reason})`, type: 'unblock', ip: a.ip })),
+    ...(history.length ? [{ label: 'Clear Lock History', desc: '(Delete blocked-history.json)', type: 'clear' }] : []),
+    { label: 'Exit', desc: '', type: 'exit' },
+  ];
+  const choice = await selectArrowMenu(menu, 'Blocked IP Actions:');
+  if (choice < 0 || menu[choice].type === 'exit') return;
+  if (menu[choice].type === 'unblock') {
+    await fetchLocalInternal(apiKey, '/api/internal/unblock-ip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ip: menu[choice].ip }),
+    });
+    console.log(`\n\x1b[32m✓ Unblocked ${menu[choice].ip}.\x1b[0m\n`);
+  } else if (menu[choice].type === 'clear') {
+    await fetchLocalInternal(apiKey, '/api/internal/clear-blocked-history', { method: 'POST' });
+    clearBlockedHistory();
+    console.log('\n\x1b[32m✓ Cleared blocked IP history.\x1b[0m\n');
+  }
+}
+
 if (
   subcmd === 'start' ||
   subcmd === 'stop' ||
@@ -203,6 +452,10 @@ if (
   subcmd === 'status' ||
   subcmd === 'logs' ||
   subcmd === 'qr' ||
+  subcmd === 'sessions' ||
+  subcmd === 'revoke' ||
+  subcmd === 'code' ||
+  subcmd === 'blocked' ||
   subcmd === 'autostart'
 ) {
   const extraArgs = isDirectModeSubcmd
@@ -268,6 +521,47 @@ if (
     printDaemonEndpointsAndQr(id, readDaemonStatus(), extraArgs);
   } else if (subcmd === 'logs') {
     logsDaemon();
+  } else if (subcmd === 'sessions') {
+    await runInteractiveSessionsMenu();
+  } else if (subcmd === 'revoke') {
+    const target = extraArgs[0];
+    if (target === '--all') {
+      const count = revokeAllSessions();
+      console.log(`Revoked ${count} active device session(s).`);
+    } else if (target) {
+      const rev = revokeSessionById(target);
+      if (rev) console.log(`Revoked session ${rev.id} (${rev.deviceName}).`);
+      else {
+        console.error(`Session not found: ${target}`);
+        process.exit(1);
+      }
+    } else {
+      console.error('Usage: ag-remote revoke <sessionId|--all>');
+      process.exit(1);
+    }
+  } else if (subcmd === 'code') {
+    const id = ensureIdentityConfig();
+    const pending = await fetchLocalPendingCode(id.apiKey);
+    if (!pending) {
+      console.log('No active pairing code right now. Scan [QR 1] or [QR 2] from your phone first.');
+    } else if (pending.clientType === 'android' && process.env.AG_REMOTE_CLIENT_TERMINAL === '1') {
+      console.log('\nAndroid App pairing OTP is hidden in remote terminal for security.');
+      console.log('Please view the 6-digit code directly on your PC terminal.\n');
+    } else if (process.env.AG_REMOTE_CLIENT_TERMINAL === '1') {
+      console.log('');
+      console.log('========================================');
+      console.log(`  WEB PAIRING OTP: ${pending.code}`);
+      console.log(`  Device: ${pending.deviceName}`);
+      console.log(`  Expires in: ${pending.expiresInSec}s`);
+      console.log('========================================');
+      console.log('');
+    } else {
+      console.log(`\n[PAIRING REQUEST] ${pending.deviceName} (${pending.clientType}) from ${pending.ip}`);
+      console.log(`One-Time Code: \x1b[32m\x1b[1m${pending.code}\x1b[0m  (expires in ${pending.expiresInSec}s)\n`);
+    }
+  } else if (subcmd === 'blocked') {
+    const id = ensureIdentityConfig();
+    await runBlockedIpsCommand(id.apiKey);
   } else if (subcmd === 'autostart') {
     const action = (extraArgs[0] || 'on').toLowerCase();
     if (action === 'on' || action === 'enable') {
@@ -405,6 +699,7 @@ program
   .option('--daemon-only', 'Start only the background Daemon (port 4000) without Antigravity IDE or Main Server (port 4001)', false)
   .option('--web-only', 'Run only the Web UI & IDE server in the foreground without background Daemon (port 4000)', false)
   .option('--no-autostart', 'Skip automatic boot autostart setup on first run')
+  .option('--no-otp', 'Disable 6-digit terminal OTP pairing and embed raw API key in QR')
   .option('--no-qr', 'Disable terminal QR code output');
 
 program.parse(process.argv);
@@ -558,6 +853,7 @@ const useLocal = Boolean(opts.local || opts.lan);
 let useTailscaleIp = Boolean(opts.tailscaleIp || opts.tailscale);
 const allowSleep = Boolean(opts.allowSleep);
 const webOnly = Boolean(opts.webOnly);
+const noOtp = opts.otp === false;
 const showQr = opts.qr !== false;
 
 if ([useLocal, useTailscaleIp, useFunnel, useTunnel, Boolean(tunnelToken)].filter(Boolean).length > 1) {
@@ -579,6 +875,13 @@ if (opts.projectsDir) {
     console.error(`Error: --projects-dir path does not exist or is not a directory: ${projectsDir}`);
     process.exit(1);
   }
+} else if (
+  savedCfg.lastProjectsDir &&
+  fs.existsSync(savedCfg.lastProjectsDir) &&
+  fs.statSync(savedCfg.lastProjectsDir).isDirectory()
+) {
+  projectsDir = path.resolve(savedCfg.lastProjectsDir);
+  defaultProject = '.';
 } else {
   const cwd = path.resolve(process.cwd());
   if (isProjectFolder(cwd)) {
@@ -1044,10 +1347,11 @@ async function main() {
           },
           showAppQr: !webOnly,
           showWebQr: true,
+          noOtp,
           label,
         });
       } else if (activeUrl) {
-        console.log(`${label}: ${activeUrl}/?key=${encodeURIComponent(apiKey)}`);
+        console.log(`${label}: ${noOtp ? `${activeUrl}/?key=${encodeURIComponent(apiKey)}` : `${activeUrl}/?pair=1`}`);
         console.log(`Pair ID: ${pairId.slice(0, 12)}...\n`);
       }
     }

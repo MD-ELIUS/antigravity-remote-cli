@@ -79,10 +79,33 @@ export async function isCdpReachable(cdpUrl) {
   }
 }
 
-async function terminateExistingIde() {
+async function isIdeProcessRunning(executable = '') {
+  try {
+    if (process.platform === 'win32') {
+      const names = new Set(['Antigravity IDE.exe', 'Antigravity.exe']);
+      if (executable) names.add(path.basename(executable));
+      for (const name of names) {
+        const { stdout } = await execAsync(`tasklist /FI "IMAGENAME eq ${name}" /NH`);
+        if (stdout && stdout.toLowerCase().includes(name.toLowerCase())) {
+          return true;
+        }
+      }
+      return false;
+    }
+    const { stdout } = await execAsync('pgrep -f "Antigravity"');
+    return Boolean((stdout || '').trim());
+  } catch {
+    return false;
+  }
+}
+
+async function terminateExistingIde(executable = '') {
   if (process.platform === 'win32') {
-    await execAsync('taskkill /IM "Antigravity IDE.exe" /F').catch(() => {});
-    await execAsync('taskkill /IM "Antigravity.exe" /F').catch(() => {});
+    const names = new Set(['Antigravity IDE.exe', 'Antigravity.exe']);
+    if (executable) names.add(path.basename(executable));
+    for (const name of names) {
+      await execAsync(`taskkill /IM "${name}" /F`).catch(() => {});
+    }
   } else {
     await execAsync('pkill -f "Antigravity"').catch(() => {});
   }
@@ -121,7 +144,10 @@ export async function ensureIdeRunning({
 
   if (restartIde) {
     console.log('Terminating existing Antigravity IDE processes (--restart-ide)...');
-    await terminateExistingIde();
+    await terminateExistingIde(executable);
+  } else if (await isIdeProcessRunning(executable)) {
+    console.log(`Antigravity IDE is already open without CDP port ${extractCdpPort(cdpUrl)}. Relaunching with CDP enabled...`);
+    await terminateExistingIde(executable);
   }
 
   const port = extractCdpPort(cdpUrl);

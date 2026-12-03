@@ -10,13 +10,15 @@
 
 ## Features
 
-- **Automatic IDE Launching with CDP:** Automatically detects Antigravity IDE across Windows, macOS, and Linux and launches it with `--remote-debugging-port=9222` if CDP is not already reachable (or use `--restart-ide` / `--no-launch`).
-- **Mobile-First Web UI (`v1.2.0`):** Dark emerald mobile interface with 5 bottom tabs (**IDE Chat**, **Git**, **Terminal**, **Screen**, **System**) and real-time WebSocket chat sync:
+- **Automatic IDE Launching with CDP:** Automatically detects `Antigravity IDE.exe` across Windows, macOS, and Linux, relaunches with `--remote-debugging-port=9222` if CDP is not reachable, reuses the active window on folder switches, and persists your last active workspace folder.
+- **2-Step QR + 6-Digit OTP Pairing (`v1.3.0`):** Neither `[QR 1]` nor `[QR 2]` embeds your raw permanent API key by default (`--no-otp` available for headless setups). Scanning opens a 6-digit RAM-only One-Time Code on your PC terminal (`120s` TTL, 5-attempt challenge lock, 10-attempt 5-minute IP lockout) and issues a SHA-256 hashed per-device token (`ag_dev_...`).
+- **PC-Only Device Session & Security Controls:** Manage paired devices interactively (`ag-remote sessions`), revoke individual/all sessions (`ag-remote revoke`), inspect/unblock rate-limited IPs (`ag-remote blocked`), or view pending Web OTPs (`ag-remote code`). Revoking immediately returns `401` on REST and closes active WebSockets (`4001`).
+- **Mobile-First Web UI (`v1.3.0`):** Dark/Light emerald mobile interface with 5 bottom tabs (**IDE Chat**, **Git**, **Terminal**, **Screen**, **System**) and real-time WebSocket chat sync:
   - **IDE Chat:** Structured `Agent working` step-progress cards, live `Accept` / `Reject` / `Run` / `Stop` action highlighting, auto-converting **Stop** button while the agent is executing, **Message Queue** (edit, force-execute, or delete queued prompts), multi-file/image attachment previews, voice input, model switcher, and reply copy buttons.
   - **Bottom-Sheet PC Folder Browser:** Browse PC drives and folders (with `.git` repo badges), open any folder directly in Antigravity IDE, and get an **Unsaved / Unaccepted Changes** prompt before switching workspaces.
   - **Git & Terminal:** Branch status, syntax-highlighted diffs, commit & push, quick Git chips, plus a full remote Terminal with command history (`↑`/`↓`) and `ag-remote` quick chips.
   - **Live Screen & System:** Live IDE screenshot mirror with `1x`/`2x` zoom, fullscreen, tap-to-click, scroll controls, and PC CPU/RAM/Uptime + server power controls.
-- **Zero-Setup Cloudflare Quick Tunnel & Tailscale Funnel:** Expose your local server over HTTPS (`https://*.trycloudflare.com` or `https://<host>.ts.net`) with automatic reconnects, plus unified direct mode subcommands (`ag-remote tunnel`, `ag-remote funnel`, `ag-remote lan`, etc.).
+- **Zero-Setup Cloudflare Quick Tunnel & Tailscale Funnel:** Expose your local server over HTTPS (`https://*.trycloudflare.com` or `https://<host>.ts.net`) with live download progress + auto-retries for `cloudflared`, plus unified direct mode subcommands (`ag-remote tunnel`, `ag-remote funnel`, `ag-remote lan`, etc.).
 - **Daemon + Main Server Architecture:** Background Daemon (`port 4000`) manages tunnels, SSE terminal streaming, and Main Server (`port 4001`) lifecycle so you can restart or recover remotely.
 - **Encrypted Mobile App QR Pairing (`[QR 1]`):** Embeds pairing credentials, Nostr E2EE signaling keys, and active connection URLs (`tunnelUrl`, `funnelUrl`, `localUrl`, `tailscaleUrl`) for instant one-scan setup in the Android app.
 
@@ -110,9 +112,10 @@ If another tool on your `PATH` uses `ag-remote`:
 | `--public-url <url>` | `PUBLIC_URL` | Public domain URL for Named Tunnel Pairing URL & QR code |
 | `--allow-sleep` | `false` | Allow the host PC to sleep while the server is running |
 | `--web-only` | `false` | Run only the Web UI & IDE server in the foreground without Daemon (`4000`) |
+| `--no-otp` | `false` | Disable 6-digit terminal OTP pairing and embed raw API key in QR |
 | `--no-qr` | `false` | Disable terminal QR code output |
 
-### Background Daemon Commands
+### Background Daemon & Security Commands
 
 ```bash
 ag-remote start --tunnel   # Start daemon + server in background
@@ -121,6 +124,10 @@ ag-remote funnel           # Switch/start in Tailscale Funnel mode
 ag-remote lan              # Switch/start in Local LAN mode
 ag-remote status           # Check daemon & server status
 ag-remote logs             # View daemon output & tunnel URL
+ag-remote code             # Show active 6-digit pairing OTP (Android OTPs are PC-only)
+ag-remote sessions         # Interactive arrow-key menu to inspect/revoke paired devices
+ag-remote revoke <id|--all> # Revoke a device session (or all) from PC terminal
+ag-remote blocked          # View currently locked IPs, lock history, and unblock IPs
 ag-remote restart          # Restart server
 ag-remote restart-daemon   # Restart daemon
 ag-remote stop             # Stop server
@@ -145,7 +152,9 @@ All `/api/*` endpoints require `Authorization: Bearer <apiKey>` or `x-api-key` a
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/api/health` | Server status, `cdpReachable`, CDP URL, and projects directory |
+| `POST` | `/api/pair/request` | Request a 6-digit RAM-only pairing OTP (`deviceName`, `clientType`) |
+| `POST` | `/api/pair/verify` | Verify 6-digit OTP and issue a hashed `ag_dev_...` device token |
+| `GET` | `/api/health` | Server status, `cliVersion`, `protocolVersion`, `cdpReachable`, and projects directory |
 | `GET` | `/api/windows` | List active Antigravity IDE windows |
 | `GET` | `/api/projects` | List open/recent projects and active workspace directory |
 | `GET` | `/api/fs/list?path=...` | Browse PC drives and folders (with `isGitRepo` indicator) |
@@ -177,6 +186,13 @@ Pair **`antigravity-remote-cli`** with our official **100% native Android app** 
 
 - **Download Latest APK:** [Download antigravity-remote-android.apk](https://github.com/MD-ELIUS/antigravity-remote-android/releases/latest/download/antigravity-remote-android.apk)
 - **Android GitHub Repository:** https://github.com/MD-ELIUS/antigravity-remote-android
+
+### Version Compatibility
+
+| `antigravity-remote-cli` (npm) | `antigravity-remote-android` (APK) | Pairing Mode |
+| --- | --- | --- |
+| `1.0.x` – `1.2.1` | `1.0.0` | Direct Key QR |
+| `1.3.0+` | `1.1.0+` | 2-Step QR + 6-Digit OTP (pass `--no-otp` for legacy `1.0.0` APK) |
 
 ---
 

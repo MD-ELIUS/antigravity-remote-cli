@@ -186,7 +186,7 @@ function createStatefulShell() {
       windowsHide: true,
       cwd: os.homedir(),
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: process.env,
+      env: { ...process.env, AG_REMOTE_CLIENT_TERMINAL: '1' },
     });
 
     shellProc.stdout.on('data', (chunk) => {
@@ -332,6 +332,45 @@ export async function runDaemonServer({
       serverOnline: Boolean(serverPid && isPidAlive(serverPid)),
       directTerminalReady: true,
     });
+  });
+
+  // Forward public 2-step pairing & localhost-only internal endpoints to Main Server
+  app.use(
+    [
+      '/api/pair/request',
+      '/api/pair/verify',
+      '/api/internal/pair-code',
+      '/api/internal/blocked-ips',
+      '/api/internal/unblock-ip',
+      '/api/internal/clear-blocked-history',
+    ],
+    (req, res) => {
+    const proxyReq = http.request(
+      {
+        hostname: '127.0.0.1',
+        port: serverPort,
+        path: req.originalUrl,
+        method: req.method,
+        headers: {
+          ...req.headers,
+          host: `127.0.0.1:${serverPort}`,
+        },
+        timeout: 15000,
+      },
+      (proxyRes) => {
+        res.status(proxyRes.statusCode || 502);
+        for (const [k, v] of Object.entries(proxyRes.headers)) {
+          if (v !== undefined) res.setHeader(k, v);
+        }
+        proxyRes.pipe(res);
+      }
+    );
+    proxyReq.on('error', () => {
+      if (!res.headersSent) {
+        res.status(503).json({ ok: false, error: 'Main server is offline.' });
+      }
+    });
+    req.pipe(proxyReq);
   });
 
   // Reverse proxy all other /api/* traffic to the decoupled Main Server (127.0.0.1:4001)
