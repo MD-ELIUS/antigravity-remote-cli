@@ -26,12 +26,14 @@
 
 ## Quick Start
 
-Install globally to use the short `ag-remote` command anywhere:
+Install **globally (`-g`)** so the `ag-remote` command works anywhere in your terminal:
 
 ```bash
 npm install -g antigravity-remote-cli
 ag-remote
 ```
+
+> **Important (`-g` is required for `ag-remote`):** Do **not** copy `npm i antigravity-remote-cli` without `-g` from the npm sidebar if you want to run `ag-remote` directly. If you already installed it locally without `-g`, `ag-remote` will say *"command not found / not recognized"* — either run `npx ag-remote` in that folder, or reinstall globally with `npm install -g antigravity-remote-cli`.
 
 Or run **Web-Only mode** in the foreground (no background Daemon on port `4000`, stops completely on `Ctrl+C`):
 
