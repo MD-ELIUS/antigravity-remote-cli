@@ -100,32 +100,63 @@ async function downloadBufferWithProgress(url) {
   throw new Error(`Failed to download cloudflared (${lastErr?.message || 'network error'})`);
 }
 
-async function downloadAndVerifyCloudflared(destPath) {
-  const assetName = getCloudflaredAssetName();
-  const relRes = await fetch('https://api.github.com/repos/cloudflare/cloudflared/releases/latest', {
+async function resolveCloudflaredReleaseInfo(assetName) {
+  const escaped = assetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const extractSha256 = (text) => {
+    const m =
+      text.match(new RegExp(`${escaped}[^\\n<]*?\\b([a-f0-9]{64})\\b`, 'i')) ||
+      text.match(new RegExp(`\\b([a-f0-9]{64})\\b\\s+\\*?${escaped}`, 'i')) ||
+      text.match(new RegExp(`([a-f0-9]{64})[^<]*?${escaped}`, 'i'));
+    return m ? m[1].toLowerCase() : null;
+  };
+
+  // Primary: GitHub REST API
+  try {
+    const relRes = await fetch('https://api.github.com/repos/cloudflare/cloudflared/releases/latest', {
+      headers: { 'User-Agent': 'antigravity-remote-cli' },
+    });
+    if (relRes.ok) {
+      const relJson = await relRes.json();
+      const asset = (relJson.assets || []).find((a) => a.name === assetName);
+      const expectedSha256 = extractSha256(String(relJson.body || ''));
+      if (asset?.browser_download_url && expectedSha256) {
+        return { downloadUrl: asset.browser_download_url, expectedSha256 };
+      }
+    }
+  } catch {
+    // Fall through to GitHub web fallback (avoids api.github.com 403 rate limits)
+  }
+
+  // Fallback: GitHub web release redirect + release page HTML (no REST API rate limit)
+  const latestRes = await fetch('https://github.com/cloudflare/cloudflared/releases/latest', {
     headers: { 'User-Agent': 'antigravity-remote-cli' },
   });
-  if (!relRes.ok) {
-    throw new Error(`Failed to fetch cloudflared release metadata (HTTP ${relRes.status})`);
+  if (!latestRes.ok) {
+    throw new Error(`Failed to fetch cloudflared release page (HTTP ${latestRes.status})`);
   }
-  const relJson = await relRes.json();
-  const asset = (relJson.assets || []).find((a) => a.name === assetName);
-  if (!asset?.browser_download_url) {
-    throw new Error(`No official cloudflared release asset found for ${assetName}`);
+  const tagMatch = String(latestRes.url || '').match(/\/releases\/tag\/([^/?#]+)/);
+  const tag = tagMatch ? tagMatch[1] : null;
+  if (!tag) {
+    throw new Error('Could not determine latest cloudflared release tag.');
   }
 
-  // Extract official SHA-256 checksum from release body
-  const body = String(relJson.body || '');
-  const escaped = assetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const shaMatch =
-    body.match(new RegExp(`${escaped}[^\\n]*?\\b([a-f0-9]{64})\\b`, 'i')) ||
-    body.match(new RegExp(`\\b([a-f0-9]{64})\\b\\s+\\*?${escaped}`, 'i'));
-  const expectedSha256 = shaMatch ? shaMatch[1].toLowerCase() : null;
+  const html = await latestRes.text();
+  const expectedSha256 = extractSha256(html);
   if (!expectedSha256) {
-    throw new Error(`Official SHA-256 checksum for ${assetName} not found in release notes.`);
+    throw new Error(`Official SHA-256 checksum for ${assetName} not found on release page.`);
   }
 
-  const buffer = await downloadBufferWithProgress(asset.browser_download_url);
+  return {
+    downloadUrl: `https://github.com/cloudflare/cloudflared/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(assetName)}`,
+    expectedSha256,
+  };
+}
+
+async function downloadAndVerifyCloudflared(destPath) {
+  const assetName = getCloudflaredAssetName();
+  const { downloadUrl, expectedSha256 } = await resolveCloudflaredReleaseInfo(assetName);
+
+  const buffer = await downloadBufferWithProgress(downloadUrl);
   const actualSha256 = crypto.createHash('sha256').update(buffer).digest('hex').toLowerCase();
   if (actualSha256 !== expectedSha256) {
     throw new Error(`SHA-256 verification failed for ${assetName} (expected ${expectedSha256}, got ${actualSha256}).`);
