@@ -72,7 +72,7 @@ async function waitForDaemonEndpoints({ expectTunnel = false, expectFunnel = fal
     const status = readDaemonStatus();
     const updatedMs = status?.updatedAt ? Date.parse(status.updatedAt) : 0;
     if (status && updatedMs >= startedAtMs - 1000) {
-      if (expectTunnel && status.tunnelUrl) return status;
+      if (expectTunnel && (status.tunnelUrl || (typeof status.tailscaleUrl === 'string' && status.tailscaleUrl.startsWith('https://')))) return status;
       if (expectFunnel && typeof status.tailscaleUrl === 'string' && status.tailscaleUrl.startsWith('https://')) return status;
       if (!expectTunnel && !expectFunnel) return status;
     }
